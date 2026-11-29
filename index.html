@@ -7,15 +7,15 @@
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://unpkg.com/qrcode-generator@1.4.4/qrcode.js"></script>
 <style>
-/* VOICE: loud, warm game-show night in the living room
-   IDEA: a TV quiz-show set: marquee-bulb title, team podiums along the bottom
+/* VOICE: cozy, loud Christmas party in the living room
+   IDEA: a holiday game-show set: a string of Christmas lights over the title, snow falling
    PICTURE: the game board itself; on home, four big lit game cards
-   COLOUR and TYPE: oxblood stage; coral, lagoon, butter, lime team lights; Lilita One + Rubik
+   COLOUR and TYPE: pine-night stage; holly red, frost blue, tinsel gold, evergreen team lights; Lilita One + Rubik
    LAYOUT: 16:9 ten-foot UI, giant targets, arrow-key focus everywhere, stacks on phones */
-:root{color-scheme:dark;--bg:#1f0a12;--stage:#2e0f1b;--card:#3d1524;--line:#5e2539;--ink:#fff4ea;--dim:#dcbfb5;--c0:#ff5a3c;--c1:#2ec4d6;--c2:#ffd166;--c3:#9be15d;--hi:#ffd166}
+:root{color-scheme:dark;--bg:#0b2117;--stage:#123122;--card:#1a402d;--line:#2d5f45;--ink:#fff8ef;--dim:#c8dccd;--c0:#e8453c;--c1:#86d4f2;--c2:#f5c451;--c3:#7ed36f;--hi:#f5c451}
 *{box-sizing:border-box;min-width:0}
 html,body{min-height:100%}
-body{margin:0;background:radial-gradient(120% 70% at 50% -10%,#4d1528 0,var(--bg) 62%) fixed var(--bg);color:var(--ink);font:clamp(16px,1.35vw,26px)/1.45 Rubik,system-ui,sans-serif;overflow-x:hidden}
+body{margin:0;background:radial-gradient(120% 70% at 50% -10%,#1f4d35 0,var(--bg) 62%) fixed var(--bg);color:var(--ink);font:clamp(16px,1.35vw,26px)/1.45 Rubik,system-ui,sans-serif;overflow-x:hidden}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer}
 header{display:flex;align-items:center;gap:1em;flex-wrap:wrap;padding:.7em max(3vw,14px)}
@@ -28,7 +28,7 @@ h3{font:1.3em/1.1 'Lilita One',sans-serif;margin:0 0 .5em}
 p{margin:.3em 0 .8em}
 .dim{color:var(--dim)}
 .row{display:flex;flex-wrap:wrap;gap:.7em;align-items:center;margin:1em 0}
-.btn{background:var(--c0);color:#2a0a10;border:0;border-radius:.6em;padding:.55em 1.2em;font-weight:800;min-height:44px;box-shadow:0 .22em 0 #0007;transition:transform .12s}
+.btn{background:var(--c0);color:#fff;border:0;border-radius:.6em;padding:.55em 1.2em;font-weight:800;min-height:44px;box-shadow:0 .22em 0 #0007;transition:transform .12s}
 .btn.alt{background:var(--card);color:var(--ink);border:2px solid var(--line)}
 .btn.sm{padding:.35em .9em;font-size:.9em}
 .btn.on{background:var(--c2);color:#2a0a10}
@@ -39,10 +39,12 @@ button:focus:not(:focus-visible){outline-color:transparent}
 .btn:focus,.card:focus,.opt:focus,.key:focus{transform:scale(1.05)}
 input{background:#ffffff12;border:2px solid var(--line);border-radius:.5em;padding:.5em .8em;font-size:max(16px,1em);min-height:44px}
 input:focus{border-color:var(--hi)}
-.tag{display:inline-block;background:var(--tc,var(--card));color:#2a0a10;font-weight:800;border-radius:.4em;padding:.2em .7em}
+.tag{display:inline-block;background:var(--tc,var(--card));color:#0b1d12;font-weight:800;border-radius:.4em;padding:.2em .7em}
 .tag.plain{background:var(--card);color:var(--ink)}
 /* home */
-.marquee{position:relative;background:var(--stage);border:.45em dotted var(--c2);border-radius:1.2em;padding:1em 1.6em;box-shadow:0 0 2.2em #ffd16633,inset 0 0 1.6em #0006;animation:glow 2.4s ease-in-out infinite alternate}
+.marquee{position:relative;background:var(--stage);border:2px solid var(--line);border-radius:1.2em;padding:1.5em 1.6em 1.4em;box-shadow:0 0 2.4em #f5c45122,inset 0 0 1.6em #0006}
+.marquee::before,.marquee::after{content:'';position:absolute;left:1.2em;right:1.2em;height:1.1em;background:radial-gradient(circle at 50% 62%,#e8453c 0 30%,transparent 36%) 0 0/3.6em 100% repeat-x,radial-gradient(circle at 50% 62%,#f5c451 0 30%,transparent 36%) 1.2em 0/3.6em 100% repeat-x,radial-gradient(circle at 50% 62%,#86d4f2 0 30%,transparent 36%) 2.4em 0/3.6em 100% repeat-x,linear-gradient(#0f2a1c,#0f2a1c) 0 25%/100% 2px no-repeat;filter:drop-shadow(0 0 .35em #f5c451aa);animation:twinkle 1.6s steps(2) infinite}
+.marquee::before{top:-.55em}.marquee::after{bottom:-.55em;animation-delay:-.8s}
 .marquee h1{margin:.1em 0 .2em;color:var(--ink)}
 .marquee p{margin:0;color:var(--dim)}
 .hero{display:flex;gap:1.2em;align-items:stretch}.hero .marquee{flex:1}
@@ -50,8 +52,12 @@ input:focus{border-color:var(--hi)}
 .qr svg{width:7em;height:7em;background:#fff;border-radius:.4em;flex:none}
 .qr b{color:var(--c2);font:1.8em/1 'Lilita One',sans-serif;letter-spacing:.1em}
 @media(max-width:700px){.hero{flex-direction:column}.qr{max-width:none}}
-@keyframes glow{to{box-shadow:0 0 3.2em #ffd16655,inset 0 0 1.6em #0006}}
-@media(prefers-reduced-motion:reduce){.marquee{animation:none}.btn,.card,.opt,.key{transition:none}}
+@keyframes twinkle{50%{filter:drop-shadow(0 0 .08em #f5c45144);opacity:.72}}
+#snow{position:fixed;top:0;left:0;right:0;bottom:0;pointer-events:none;overflow:hidden;z-index:0}
+#snow i{position:absolute;top:-1em;border-radius:50%;background:#fff;animation:fall linear infinite}
+@keyframes fall{to{transform:translate3d(2.5em,110vh,0)}}
+header,main{position:relative;z-index:1}
+@media(prefers-reduced-motion:reduce){#snow{display:none}.marquee::before,.marquee::after{animation:none}.btn,.card,.opt,.key{transition:none}}
 .cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1em;margin-top:1.2em}
 .card{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:.3em;background:linear-gradient(180deg,var(--card),var(--stage));border:2px solid var(--line);border-radius:1em;padding:1em 1.1em 1.1em;box-shadow:0 .35em 0 #0007;transition:transform .12s}
 .card svg{width:3.6em;height:3.6em;margin-bottom:.3em}
@@ -77,23 +83,23 @@ footer{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:.6
 .q{font-size:clamp(26px,2.9vw,56px);max-width:28em}
 .opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8em}
 .opt{display:flex;gap:.7em;align-items:center;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:.8em;padding:.7em 1em;font-size:1.25em;font-weight:600;transition:transform .12s,opacity .2s}
-.opt b{flex:none;width:1.7em;height:1.7em;display:flex;align-items:center;justify-content:center;background:var(--c2);color:#2a0a10;border-radius:.4em;font-family:'Lilita One',sans-serif;font-weight:400}
-.opt.ok{background:#2ec4d633;border-color:var(--c1)}.opt.ok b{background:var(--c1)}
-.opt.bad{background:#ff5a3c33;border-color:var(--c0)}
+.opt b{flex:none;width:1.7em;height:1.7em;display:flex;align-items:center;justify-content:center;background:var(--c2);color:#0b1d12;border-radius:.4em;font-family:'Lilita One',sans-serif;font-weight:400}
+.opt.ok{background:#86d4f233;border-color:var(--c1)}.opt.ok b{background:var(--c1)}
+.opt.bad{background:#e8453c33;border-color:var(--c0)}
 .opt.no{opacity:.4}
 .msg{font:1.6em/1.15 'Lilita One',sans-serif;margin:.8em 0 .3em}
 @media(max-width:600px){.opts{grid-template-columns:1fr}}
 /* sketch & clue */
 .split{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2em;align-items:start}
-.cvbox{position:relative;width:min(56vh,88vw);height:min(56vh,88vw);background:#fff6ec;border-radius:1em;box-shadow:0 .4em 0 #0007;overflow:hidden}
+.cvbox{position:relative;width:min(56vh,88vw);height:min(56vh,88vw);background:#fff8ef;border-radius:1em;box-shadow:0 .4em 0 #0007;overflow:hidden}
 .cvbox canvas{position:absolute;top:0;left:0;width:100%;height:100%;touch-action:none}
-.paper{display:flex;align-items:center;justify-content:center;text-align:center;font:2em/1.1 'Lilita One',sans-serif;color:#2a0a10;padding:1em}
+.paper{display:flex;align-items:center;justify-content:center;text-align:center;font:2em/1.1 'Lilita One',sans-serif;color:#10200f;padding:1em}
 .peek{font:2.6em/1 'Lilita One',sans-serif;color:var(--c2);margin:.3em 0 .5em;letter-spacing:.04em}
-.ccard{background:#fff4ea;color:#2a0a10;border-radius:1em;padding:1em 1.4em 1.2em;width:22em;max-width:100%;box-shadow:0 .4em 0 #0007;border-top:.6em solid var(--tc)}
+.ccard{background:#fff8ef;color:#10200f;border-radius:1em;padding:1em 1.4em 1.2em;width:22em;max-width:100%;box-shadow:0 .4em 0 #0007;border-top:.6em solid var(--tc)}
 .ccard h2{font:2.6em/1 'Lilita One',sans-serif;margin:.1em 0 .4em}
-.ccard small{font-weight:800;color:#8a3b4c}
+.ccard small{font-weight:800;color:#b3302a}
 .ccard ul{list-style:none;padding:0;margin:.3em 0 0;font-size:1.3em;font-weight:600}
-.ccard li{padding:.15em 0;border-top:1px solid #2a0a1022}
+.ccard li{padding:.15em 0;border-top:1px solid #10200f22}
 @media(max-width:800px){.split{grid-template-columns:1fr}}
 /* duel */
 .duel{display:grid;grid-template-columns:auto auto;gap:3em;justify-content:center;align-items:center}
@@ -101,17 +107,17 @@ footer{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:.6
 .wrow{display:flex;gap:.3em;align-items:center}
 .wrow i{width:.45em;height:2.7em;border-radius:.2em;background:var(--tc,transparent)}
 .tile{font:1.45em/1 'Lilita One',sans-serif;width:1.85em;height:1.85em;display:flex;align-items:center;justify-content:center;border:2px solid var(--line);border-radius:.25em;text-transform:uppercase}
-.t2{background:var(--c1);border-color:var(--c1);color:#05282d}
+.t2{background:var(--c1);border-color:var(--c1);color:#062433}
 .t1{background:var(--c2);border-color:var(--c2);color:#3a2900}
 .t0{background:#ffffff10;border-color:transparent;color:#ffffff66}
 .kb{display:grid;gap:.3em}
 .kr{display:flex;gap:.3em;justify-content:center}
 .key{min-width:2.2em;height:2.5em;border-radius:.4em;border:0;background:#ffffff24;font-weight:800;text-transform:uppercase;transition:transform .12s}
 .key.wide{padding:0 .8em}
-.key.k2{background:var(--c1);color:#05282d}.key.k1{background:var(--c2);color:#3a2900}.key.k0{background:#ffffff0a;color:#ffffff55}
+.key.k2{background:var(--c1);color:#062433}.key.k1{background:var(--c2);color:#3a2900}.key.k0{background:#ffffff0a;color:#ffffff55}
 @media(max-width:900px){.duel{grid-template-columns:1fr;gap:1.2em;justify-items:center}}
 /* overlay */
-#ov{position:fixed;top:0;left:0;right:0;bottom:0;background:#14060bee;display:flex;align-items:center;justify-content:center;z-index:9;padding:1em}
+#ov{position:fixed;top:0;left:0;right:0;bottom:0;background:#06140dee;display:flex;align-items:center;justify-content:center;z-index:9;padding:1em}
 #ov[hidden]{display:none}
 .spin{text-align:center}
 .spin .big{font:clamp(48px,8vw,160px)/1 'Lilita One',sans-serif;color:var(--tc,var(--c2));margin:.2em 0 .4em;text-shadow:0 .06em 0 #000a}
@@ -138,11 +144,28 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.random()*(i+1)|0,t=a[i];a[i]=a[j];a[j]=t}return a}
 function rnd(a){return a[Math.random()*a.length|0]}
 function nk(){return Math.random().toString(36).slice(2,8)}
-var TEAMS=[['Coral','var(--c0)'],['Lagoon','var(--c1)'],['Butter','var(--c2)'],['Lime','var(--c3)']];
+var TEAMS=[['Holly','var(--c0)'],['Frost','var(--c1)'],['Tinsel','var(--c2)'],['Evergreen','var(--c3)']];
 function tn(i){return TEAMS[i]?TEAMS[i][0]:''}
 function tc(i){return TEAMS[i]?TEAMS[i][1]:'var(--line)'}
 
 /* question, correct answer, three wrong answers */
+var XTRIVIA=[
+["Which country is usually credited with starting the Christmas tree tradition?","Germany","England","Norway","France"],
+["In A Christmas Carol, what is Scrooge's first name?","Ebenezer","Ezekiel","Jacob","Bartholomew"],
+["Not counting Marley, how many ghosts visit Scrooge?","Three","Two","Four","Five"],
+["Who wrote A Christmas Carol?","Charles Dickens","Mark Twain","Jane Austen","Lewis Carroll"],
+["Which ballet is traditionally performed at Christmastime?","The Nutcracker","Swan Lake","Giselle","Coppélia"],
+["What color are mistletoe berries?","White","Red","Green","Purple"],
+["Which holiday movie features the line \"Keep the change, ya filthy animal\"?","Home Alone","Elf","Jingle All the Way","The Santa Clause"],
+["In It's a Wonderful Life, what happens every time a bell rings?","An angel gets its wings","Someone makes a wish","It starts to snow","Santa takes off"],
+["What's the name of the Grinch's dog?","Max","Buddy","Rex","Cindy"],
+["Which U.S. state first made Christmas an official holiday?","Alabama","New York","Virginia","Massachusetts"],
+["The poinsettia plant is native to which country?","Mexico","Brazil","Spain","Egypt"],
+["In The Twelve Days of Christmas, what's given on the fifth day?","Five golden rings","Five calling birds","Five swans a-swimming","Five maids a-milking"],
+["Not counting Rudolph, how many reindeer are named in \"A Visit from St. Nicholas\"?","Eight","Six","Nine","Twelve"],
+["In Elf, which of these is one of Buddy's four main food groups?","Syrup","Gingerbread","Hot cocoa","Marshmallows"],
+["What does Frosty the Snowman have for a nose?","A button","A carrot","A lump of coal","A pebble"]
+];
 var TRIVIA=[
 ["What's the only letter that doesn't appear in any U.S. state name?","Q","J","X","Z"],
 ["Which element has the chemical symbol W?","Tungsten","Tin","Titanium","Zinc"],
@@ -190,15 +213,16 @@ var TRIVIA=[
 ["How many players does each side have on the field in soccer?","11","9","10","12"],
 ["Which country first widely used paper money?","China","Italy","Egypt","Greece"]
 ];
-var DUEL='crane slate pride ghost lemon pilot brave charm drift eagle flame grape house joker knife lunar maple noble ocean piano quest river storm tiger urban vivid whale yacht zebra amber bacon cabin dance elbow fable giant honey igloo jelly koala laser mango nerve olive paint queen robin salad toast unity vapor wagon youth zesty acorn blaze candy diner ember frost glove haste ivory jumbo kayak latch medal ninja orbit pearl quilt radar scarf thumb ultra vowel witty plaza shrug bloom crisp dough feast globe hatch inbox jolly lodge mirth nacho opera pouch roast sauce trend unzip venue wheat yodel blunt cider decoy fudge gravy hippo irony lyric motel nudge onset prism rumba spicy tulip'.split(' ').filter(function(w){return w.length===5});
-var SKETCH='lighthouse,campfire,roller coaster,sushi,volcano,haunted house,snowman,hot air balloon,traffic jam,sunburn,treasure map,ice cream truck,bicycle,skydiving,karaoke,birthday cake,octopus,cactus,tornado,mermaid,dentist,fireworks,igloo,pirate ship,alarm clock,spaghetti,scarecrow,submarine,waterfall,robot,dragon,toaster,hammock,tightrope,unicorn,vampire,beehive,ferris wheel,juggler,astronaut,kangaroo,lawn mower,bowling,sandcastle,windmill,piggy bank,selfie,yoga,wedding cake,carousel,penguin,jellyfish,garden gnome,parachute,snow globe,magician,canoe,giraffe,telescope,haircut,bubble bath,road trip,sleepwalking,lasso,quicksand'.split(',');
+var DUEL='merry carol santa elves gifts angel bells cocoa holly snowy skate vixen comet cupid north crane slate pride ghost lemon pilot brave charm drift eagle flame grape house joker knife lunar maple noble ocean piano quest river storm tiger urban vivid whale yacht zebra amber bacon cabin dance elbow fable giant honey igloo jelly koala laser mango nerve olive paint queen robin salad toast unity vapor wagon youth zesty acorn blaze candy diner ember frost glove haste ivory jumbo kayak latch medal ninja orbit pearl quilt radar scarf thumb ultra vowel witty plaza shrug bloom crisp dough feast globe hatch inbox jolly lodge mirth nacho opera pouch roast sauce trend unzip venue wheat yodel blunt cider decoy fudge gravy hippo irony lyric motel nudge onset prism rumba spicy tulip'.split(' ').filter(function(w){return w.length===5});
+var SKETCH='reindeer,snowball fight,gingerbread house,candy cane,stocking,sleigh,ugly sweater,mistletoe,chimney,nutcracker,ice skating,wreath,elf,snow angel,hot cocoa,christmas tree,present,santa,ornament,north pole,lighthouse,campfire,roller coaster,sushi,volcano,haunted house,snowman,hot air balloon,traffic jam,sunburn,treasure map,ice cream truck,bicycle,skydiving,karaoke,birthday cake,octopus,cactus,tornado,mermaid,dentist,fireworks,igloo,pirate ship,alarm clock,spaghetti,scarecrow,submarine,waterfall,robot,dragon,toaster,hammock,tightrope,unicorn,vampire,beehive,ferris wheel,juggler,astronaut,kangaroo,lawn mower,bowling,sandcastle,windmill,piggy bank,selfie,yoga,wedding cake,carousel,penguin,jellyfish,garden gnome,parachute,snow globe,magician,canoe,giraffe,telescope,haircut,bubble bath,road trip,sleepwalking,lasso,quicksand'.split(',');
+var XCLUE=[["Santa","beard","red","chimney","presents"],["Reindeer","Rudolph","sleigh","antlers","fly"],["Mistletoe","kiss","hang","plant","doorway"],["Eggnog","drink","egg","holiday","creamy"],["Stocking","fireplace","hang","sock","fill"],["Gingerbread","cookie","house","man","spice"],["Elf","Santa","workshop","pointy","ears"],["Grinch","green","stole","Seuss","Whoville"],["Ornament","tree","hang","ball","decorate"],["Sleigh","Santa","reindeer","snow","ride"],["Ugly sweater","party","knit","Christmas","wear"],["Carolers","sing","songs","door","group"],["Chimney","Santa","smoke","fireplace","roof"],["Wrapping paper","gift","tape","bow","present"]];
 var CLUE=[["Pizza","cheese","slice","Italian","delivery"],["Coffee","caffeine","morning","cup","bean"],["Beach","sand","ocean","waves","sun"],["Passport","travel","country","airport","stamp"],["Netflix","streaming","movies","shows","binge"],["Dentist","teeth","cavity","floss","drill"],["Wedding","bride","groom","marry","ring"],["Snowman","winter","carrot","cold","build"],["Vacuum","clean","dust","carpet","suck"],["Campfire","marshmallow","wood","smoke","tent"],["Selfie","photo","phone","camera","picture"],["Karaoke","sing","song","microphone","bar"],["Alarm clock","wake","morning","snooze","ring"],["Hiccup","breath","sound","water","scare"],["Thanksgiving","turkey","November","holiday","family"],["Pirate","ship","treasure","parrot","sea"],["Volcano","lava","erupt","mountain","hot"],["Spider","web","legs","eight","bug"],["Gym","exercise","weights","workout","treadmill"],["Library","books","read","quiet","borrow"],["Sunglasses","eyes","shade","bright","wear"],["Haircut","barber","scissors","salon","trim"],["Tattoo","ink","skin","needle","arm"],["Elevator","up","down","floor","button"],["Pajamas","sleep","bed","night","wear"],["Lottery","ticket","win","money","numbers"],["Fireworks","July","explode","sky","boom"],["Burrito","Mexican","tortilla","beans","wrap"],["Podcast","listen","episode","audio","host"],["Garage","car","door","park","house"],["Umbrella","rain","wet","open","weather"],["Monday","week","day","weekend","Tuesday"],["Pancake","breakfast","syrup","flip","batter"],["Zombie","dead","brain","undead","walk"],["Traffic","cars","jam","road","rush hour"],["Bowling","pins","ball","strike","lane"],["Hammock","swing","relax","trees","nap"],["Wi-Fi","internet","password","connect","wireless"],["Ghost","haunt","spirit","boo","sheet"],["Sneeze","nose","achoo","allergy","bless"]];
 
 var ICON={
-trivia:'<svg viewBox="0 0 64 64"><circle cx="32" cy="30" r="24" fill="var(--c0)"/><path d="M20 50l-4 10 14-7z" fill="var(--c0)"/><text x="32" y="43" text-anchor="middle" font-family="Lilita One,sans-serif" font-size="34" fill="#2a0a10">?</text></svg>',
+trivia:'<svg viewBox="0 0 64 64"><circle cx="32" cy="30" r="24" fill="var(--c0)"/><path d="M20 50l-4 10 14-7z" fill="var(--c0)"/><text x="32" y="43" text-anchor="middle" font-family="Lilita One,sans-serif" font-size="34" fill="#fff">?</text></svg>',
 sketch:'<svg viewBox="0 0 64 64"><path d="M6 56c10-6 14 2 24-4s10-10 20-8" fill="none" stroke="var(--c1)" stroke-width="4" stroke-linecap="round"/><path d="M18 44l4-12 26-26 8 8-26 26z" fill="var(--c2)"/><path d="M18 44l4-12 8 8z" fill="#f4d9b0"/><path d="M48 6l8 8 3-3-8-8z" fill="var(--c0)"/></svg>',
 duel:'<svg viewBox="0 0 64 64"><rect x="2" y="20" width="18" height="18" rx="3" fill="var(--c1)"/><rect x="23" y="20" width="18" height="18" rx="3" fill="var(--c2)"/><rect x="44" y="20" width="18" height="18" rx="3" fill="#ffffff33"/><rect x="2" y="42" width="18" height="18" rx="3" fill="var(--c1)"/><rect x="23" y="42" width="18" height="18" rx="3" fill="var(--c1)"/><rect x="44" y="42" width="18" height="18" rx="3" fill="var(--c1)"/></svg>',
-clue:'<svg viewBox="0 0 64 64"><path d="M6 10h52v34H26l-12 12V44H6z" fill="var(--c3)"/><circle cx="32" cy="27" r="11" fill="none" stroke="#2a0a10" stroke-width="4"/><path d="M24 35l16-16" stroke="#2a0a10" stroke-width="4"/></svg>'};
+clue:'<svg viewBox="0 0 64 64"><path d="M6 10h52v34H26l-12 12V44H6z" fill="var(--c3)"/><circle cx="32" cy="27" r="11" fill="none" stroke="#0b1d12" stroke-width="4"/><path d="M24 35l16-16" stroke="#0b1d12" stroke-width="4"/></svg>'};
 var GAMES=[
 {k:'trivia',t:'Trivia Night',d:'Ten questions. Teams take turns, or everyone answers on their phone.',m:'Remote or phones'},
 {k:'sketch',t:'Sketch & Guess',d:'A random player draws a secret word while their team shouts guesses.',m:'Best with phones · paper works too'},
@@ -241,7 +265,7 @@ function render(auto){
 }
 function vScore(){var on=G&&G.turnTeam!=null?G.turnTeam:-1;return teamsArr().map(function(t){return '<div class="pod'+(t.i===on?' on':'')+'" style="--tc:'+t.col+'"><span>'+t.name+'</span><b>'+(S.scores[t.i]||0)+'</b></div>'}).join('')}
 function vHome(){
-  return '<div class="hero"><div class="marquee"><h1>Game night, on the big screen</h1><p>Use the remote’s arrows and OK. Phones can join as controllers, no accounts needed.</p></div>'+qrBox()+'</div>'+
+  return '<div class="hero"><div class="marquee"><h1>Holiday game night, on the big screen</h1><p>Use the remote’s arrows and OK. Phones can join as controllers, no accounts needed.</p></div>'+qrBox()+'</div>'+
   '<div class="cards">'+GAMES.map(function(g,i){return '<button class="card" data-a="start" data-v="'+g.k+'"'+(i===0?' data-auto':'')+'>'+ICON[g.k]+'<span class="ct">'+g.t+'</span><span class="cd">'+g.d+'</span><span class="cm">'+g.m+'</span></button>'}).join('')+'</div>'+
   '<div class="row"><button class="btn" data-a="go" data-v="players">Players &amp; teams ('+S.roster.length+')</button><button class="btn alt" data-a="phone">Use this device as a phone controller</button></div>';
 }
@@ -302,7 +326,7 @@ function vResults(){
 
 /* ---------- sketch ---------- */
 function skRound(){
-  G.team=S.turn%S.teamCount;G.turnTeam=G.team;var w,n=0;do{w=rnd(SKETCH);n++}while(G.used.indexOf(w)>=0&&n<50);G.used.push(w);
+  G.team=S.turn%S.teamCount;G.turnTeam=G.team;var w,n=0;do{w=Math.random()<.6?rnd(SKETCH.slice(0,20)):rnd(SKETCH);n++}while(G.used.indexOf(w)>=0&&n<50);G.used.push(w);
   G.word=w;G.ph='intro';G.peek=false;G.key=nk();G.strokes={};G.clr=0;G.run=false;G.drawer=pickPlayer(G.team);
 }
 function skEnd(msg){G.run=false;G.ph='end';G.msg=msg;render(true)}
@@ -364,10 +388,10 @@ function vClue(){
 /* ---------- actions ---------- */
 function startGame(k){
   if(S.teamCount<2)S.teamCount=2;
-  if(k==='trivia'){G={k:k,i:0,turn:S.turn%S.teamCount,phone:phones.size>0,qs:shuffle(TRIVIA).slice(0,10).map(function(r){var o=shuffle(r.slice(1));return{q:r[0],o:o,c:o.indexOf(r[1])}})};trAsk();go('trivia')}
+  if(k==='trivia'){G={k:k,i:0,turn:S.turn%S.teamCount,phone:phones.size>0,qs:shuffle(shuffle(XTRIVIA).slice(0,5).concat(shuffle(TRIVIA).slice(0,5))).map(function(r){var o=shuffle(r.slice(1));return{q:r[0],o:o,c:o.indexOf(r[1])}})};trAsk();go('trivia')}
   if(k==='sketch'){G={k:k,used:[]};skRound();go('sketch')}
   if(k==='duel'){G={k:k,word:rnd(DUEL),rows:[],cur:'',turn:S.turn%S.teamCount,done:false,msg:'',key:nk()};G.turnTeam=G.turn;go('duel')}
-  if(k==='clue'){G={k:k,deck:shuffle(CLUE),ci:0};clRound();go('clue')}
+  if(k==='clue'){G={k:k,deck:shuffle(XCLUE).concat(shuffle(CLUE)),ci:0};clRound();go('clue')}
 }
 function act(a,v){
   if(isPhone){phoneAct(a,v);return}
@@ -611,6 +635,9 @@ function addPt(e){var r=pad.cv.getBoundingClientRect(),X=Math.round((e.clientX-r
   if(!padQ){padQ=true;setTimeout(function(){padQ=false;flushPad()},45)}}
 function flushPad(){if(!R||!pad)return;var p=pad.pts||pad.local[pad.local.length-1]||[],s=Math.max(0,p.length-200);s-=s%2;
   R.presence({draw:{r:pad.key,id:pad.id,s:s,p:p.slice(s),c:pad.clr}}).catch(function(){})}
+
+/* ---------- snow ---------- */
+(function(){var sn=document.createElement('div'),h='';sn.id='snow';for(var i=0;i<36;i++){var z=(Math.random()*.45+.25).toFixed(2);h+='<i style="left:'+(Math.random()*100).toFixed(1)+'%;width:'+z+'em;height:'+z+'em;animation-duration:'+(9+Math.random()*10).toFixed(1)+'s;animation-delay:-'+(Math.random()*19).toFixed(1)+'s;opacity:'+(.3+Math.random()*.5).toFixed(2)+'"></i>'}sn.innerHTML=h;document.body.insertBefore(sn,document.body.firstChild)})();
 
 /* ---------- start ---------- */
 room=typeof Peer==='function';
