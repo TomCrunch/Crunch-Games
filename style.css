@@ -68,6 +68,13 @@ header,main{position:relative;z-index:1}
 .lbn{font:1.2em/1 'Lilita One',sans-serif;color:var(--dim)}
 .lbs{font:1.9em/1 'Lilita One',sans-serif;color:var(--tc)}
 .lbt.lead{box-shadow:0 0 0 .14em var(--tc),0 0 1.2em var(--tc)}
+/* teams + prize popups */
+.ann.tm span{font-size:1.5em;font-weight:800;line-height:1.35;text-align:center;color:var(--ink)}
+.prize .gift{width:7em;height:7em;animation:pop .6s ease-out}
+.prize .big{color:var(--c2);margin:.1em 0 .1em}
+.pz{font:2.4em/1 'Lilita One',sans-serif;color:var(--ink)!important;margin:0 0 .8em}
+@keyframes pop{0%{transform:scale(.3) rotate(-20deg)}70%{transform:scale(1.15) rotate(6deg)}100%{transform:none}}
+@media(prefers-reduced-motion:reduce){.prize .gift{animation:none}}
 /* scores */
 footer{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:.6em;justify-content:center;padding:1.4em .6em .7em;background:linear-gradient(transparent,var(--bg) 45%);pointer-events:none}
 .pod{display:flex;gap:.6em;align-items:baseline;background:var(--card);border-top:.3em solid var(--tc);border-radius:.6em;padding:.25em 1em}

@@ -16,14 +16,27 @@ sketch:'<svg viewBox="0 0 64 64"><path d="M6 56c10-6 14 2 24-4s10-10 20-8" fill=
 duel:'<svg viewBox="0 0 64 64"><rect x="2" y="20" width="18" height="18" rx="3" fill="var(--c1)"/><rect x="23" y="20" width="18" height="18" rx="3" fill="var(--c2)"/><rect x="44" y="20" width="18" height="18" rx="3" fill="#ffffff33"/><rect x="2" y="42" width="18" height="18" rx="3" fill="var(--c1)"/><rect x="23" y="42" width="18" height="18" rx="3" fill="var(--c1)"/><rect x="44" y="42" width="18" height="18" rx="3" fill="var(--c1)"/></svg>',
 clue:'<svg viewBox="0 0 64 64"><path d="M6 10h52v34H26l-12 12V44H6z" fill="var(--c3)"/><circle cx="32" cy="27" r="11" fill="none" stroke="#0b1d12" stroke-width="4"/><path d="M24 35l16-16" stroke="#0b1d12" stroke-width="4"/></svg>'};
 var GAMES=[
-{k:'trivia',t:'Trivia Night',d:'Ten questions. Most correct answers wins 2 points.',m:'Remote or phones'},
-{k:'sketch',t:'Sketch Race',d:'One drawer per team, same secret word. Teammates type guesses on their phones; first team to get it scores.',m:'Best with phones'},
-{k:'duel',t:'Word Duel',d:'Teams take turns guessing one five-letter word. The team that solves it scores.',m:'Remote or phones'},
-{k:'clue',t:'Clue Rush',d:'Get your team to say the word in 60 seconds without the banned words.',m:'Remote or phones'}];
+{k:'trivia',t:'Trivia Night',d:'Ten questions. The team with the most right answers: 2 points each.',m:'Remote or phones'},
+{k:'sketch',t:'Sketch Race',d:'Take turns drawing while everyone guesses on their phones. Right guess +1; fast drawers earn up to +2.',m:'Best with phones'},
+{k:'duel',t:'Word Duel',d:'Teams take turns guessing one five-letter word. The team that solves it: 1 point each.',m:'Remote or phones'},
+{k:'clue',t:'Clue Rush',d:'Each team gets 60 seconds to say words without the banned ones. Most words: 1 point each.',m:'Remote or phones'}];
 
-var S={roster:[],teamCount:2,scores:[0,0,0,0],turn:0};
-try{var sv=JSON.parse(localStorage.getItem('crunch-games')||'{}');if(sv&&sv.roster)S.roster=sv.roster;if(sv&&sv.teamCount)S.teamCount=sv.teamCount;if(sv&&sv.scores)S.scores=sv.scores}catch(e){}
-function save(){try{localStorage.setItem('crunch-games',JSON.stringify({roster:S.roster,teamCount:S.teamCount,scores:S.scores}))}catch(e){}}
+var S={roster:[],teamCount:2,scores:[0,0,0,0],turn:0,pts:{},prized:[]};
+try{var sv=JSON.parse(localStorage.getItem('crunch-games')||'{}');if(sv&&sv.roster)S.roster=sv.roster;if(sv&&sv.teamCount)S.teamCount=sv.teamCount;if(sv&&sv.pts)S.pts=sv.pts;if(sv&&sv.prized)S.prized=sv.prized}catch(e){}
+function save(){try{localStorage.setItem('crunch-games',JSON.stringify({roster:S.roster,teamCount:S.teamCount,pts:S.pts,prized:S.prized}))}catch(e){}}
+var PRIZE=5;
+function shuffleTeams(){if(S.roster.length<2)return;shuffle(S.roster).forEach(function(p,i){p.t=i%S.teamCount});save()}
+/* every player on team t gets n points; anyone reaching PRIZE gets a prize popup */
+function award(t,n){
+  if(t==null||t<0||t>=S.teamCount)return;S.scores[t]+=n;
+  S.roster.forEach(function(p){if(p.t===t)awardP(p.n,n)});
+}
+/* one player gains (or loses) points; never below zero */
+function awardP(name,n){
+  if(!name)return;var b=S.pts[name]||0,a=Math.max(0,b+n);S.pts[name]=a;
+  if(b<PRIZE&&a>=PRIZE&&S.prized.indexOf(name)<0){S.prized.push(name);prize(name)}
+  save();
+}
 var recent=[],screen='home',G=null,isPhone=false;
 function teamsArr(){var a=[];for(var i=0;i<S.teamCount;i++)a.push({i:i,name:TEAMS[i][0],col:TEAMS[i][1],members:S.roster.filter(function(p){return p.t===i})});return a}
 function teamOf(n){for(var i=0;i<S.roster.length;i++)if(S.roster[i].n===n)return S.roster[i].t;return null}
@@ -46,7 +59,7 @@ function render(auto){
   if(fa&&app.contains(fa))fk=fa.id||((fa.getAttribute('data-a')||'')+'|'+(fa.getAttribute('data-v')||''));
   var V={home:vHome,players:vPlayers,trivia:vTrivia,tres:vResults,sketch:vSketch,duel:vDuel,clue:vClue};
   app.innerHTML=(V[screen]||vHome)();
-  $('#score').innerHTML=screen==='home'?'':vScore();
+  $('#score').innerHTML=screen==='home'||screen==='sketch'||screen==='players'?'':vScore();
   hb.hidden=screen==='home';
   if(screen==='sketch')drawTV();
   var el=null;
@@ -69,30 +82,33 @@ function fit(){
 var fitT;addEventListener('resize',function(){clearTimeout(fitT);fitT=setTimeout(function(){if(!isPhone)render()},200)});
 function vScore(){var on=G&&G.turnTeam!=null?G.turnTeam:-1;return teamsArr().map(function(t){return '<div class="pod'+(t.i===on?' on':'')+'" style="--tc:'+t.col+'"><span>'+t.name+'</span><b>'+(S.scores[t.i]||0)+'</b></div>'}).join('')}
 function vHome(){
-  return '<div class="hero"><div class="marquee"><h1>Holiday game night, on the big screen</h1><p>Use the remote’s arrows and OK. Phones can join as controllers, no accounts needed.</p></div>'+qrBox()+'</div>'+
+  return '<div class="hero"><div class="marquee"><h1>Holiday game night, on the big screen</h1><p>New random teams every game. First to '+PRIZE+' points wins a prize! Use the remote’s arrows and OK, or join on your phone.</p></div>'+qrBox()+'</div>'+
   '<div class="cards">'+GAMES.map(function(g,i){return '<button class="card" data-a="start" data-v="'+g.k+'"'+(i===0?' data-auto':'')+'>'+ICON[g.k]+'<span class="ct">'+g.t+'</span><span class="cd">'+g.d+'</span><span class="cm">'+g.m+'</span></button>'}).join('')+'</div>'+
   '<div class="row"><button class="btn" data-a="go" data-v="players">Players &amp; teams ('+S.roster.length+')</button><button class="btn alt" data-a="phone">Use this device as a phone controller</button></div>'+vBoard();
 }
 function vBoard(){
-  var tm=teamsArr().sort(function(a,b){return (S.scores[b.i]||0)-(S.scores[a.i]||0)}),top=S.scores[tm[0].i]||0;
-  return '<div class="lb"><h3>Leaderboard</h3><div class="lbr">'+tm.map(function(t,i){var sc=S.scores[t.i]||0;
-    return '<div class="lbt'+(sc>0&&sc===top?' lead':'')+'" style="--tc:'+t.col+'"><span class="lbn">'+(i+1)+'</span><div><b>Team '+t.name+'</b><small>'+(t.members.length?t.members.map(function(p){return esc(p.n)}).join(', '):'No players yet')+'</small></div><span class="lbs">'+sc+'</span></div>'}).join('')+'</div></div>';
+  var ps=S.roster.slice().sort(function(a,b){return (S.pts[b.n]||0)-(S.pts[a.n]||0)||(a.n<b.n?-1:1)}),top=ps.length?(S.pts[ps[0].n]||0):0;
+  if(!ps.length)return '<div class="lb"><h3>Leaderboard</h3><p class="dim">Add players under Players &amp; teams to start earning points.</p></div>';
+  return '<div class="lb"><h3>Leaderboard <span class="dim">· first to '+PRIZE+' points wins a prize</span></h3><div class="lbr">'+ps.slice(0,12).map(function(p,i){var sc=S.pts[p.n]||0,won=S.prized.indexOf(p.n)>=0,lead=sc>0&&sc===top;
+    return '<div class="lbt'+(lead?' lead':'')+'" style="--tc:'+(won||lead?'var(--c2)':'var(--dim)')+'"><span class="lbn">'+(i+1)+'</span><div><b>'+esc(p.n)+'</b><small>'+(won?'Prize won!':(PRIZE-sc)+' to go')+'</small></div><span class="lbs">'+sc+'</span></div>'}).join('')+'</div></div>';
 }
 function vPlayers(){
   var tm=teamsArr(),un=S.roster.filter(function(p){return p.t==null});
-  function chip(p){var i=S.roster.indexOf(p);return '<span class="pchip"><button class="n" data-a="cycle" data-v="'+i+'" title="Move to next team">'+esc(p.n)+'</button><button class="x" data-a="del" data-v="'+i+'" aria-label="Remove '+esc(p.n)+'">×</button></span>'}
-  return '<h1>Players &amp; teams</h1>'+
-  '<form id="addf" class="row"><input id="nm" maxlength="16" autocomplete="off" placeholder="Type a name" data-auto><button class="btn">Add</button></form>'+
+  function chip(p){var i=S.roster.indexOf(p);return '<span class="pchip"><button class="n" data-a="cycle" data-v="'+i+'" title="Move to next team">'+esc(p.n)+' <small class="dim">'+(S.pts[p.n]||0)+'</small></button><button class="x" data-a="del" data-v="'+i+'" aria-label="Remove '+esc(p.n)+'">×</button></span>'}
+  return '<div class="hero"><div style="flex:1"><h1>Players &amp; teams</h1>'+
+  '<form id="addf" class="row"><input id="nm" maxlength="16" autocomplete="off" placeholder="Type a name" data-auto><button class="btn">Add</button></form></div>'+qrBox()+'</div>'+
   '<div class="row"><span>Teams:</span>'+[2,3,4].map(function(n){return '<button class="btn sm '+(S.teamCount===n?'on':'alt')+'" data-a="tc" data-v="'+n+'">'+n+'</button>'}).join('')+
-  '<button class="btn sm" data-a="shuffle">Shuffle into teams</button><button class="btn sm alt" data-a="rndp">Pick a random player</button><button class="btn sm alt" data-a="rndt">Pick a random team</button><button class="btn sm alt" data-a="rscore">Reset scores</button><button class="btn sm" data-a="home">Done — back to games</button></div>'+
-  (S.roster.length?'<p class="dim">Select a name to move it to the next team. Games pick each round’s drawer or clue-giver at random from the team on turn.</p>':'<p class="dim">No players yet. Add names here, or have people join from their phones and pick “I’m new”.</p>')+
-  '<div class="tcols">'+tm.map(function(t){return '<div class="tcol" style="--tc:'+t.col+'"><h3>Team '+t.name+' · '+(S.scores[t.i]||0)+'</h3>'+(t.members.map(chip).join('')||'<span class="dim">Nobody yet</span>')+'</div>'}).join('')+
+  '<button class="btn sm" data-a="shuffle">Shuffle into teams</button><button class="btn sm alt" data-a="rndp">Pick a random player</button><button class="btn sm alt" data-a="rndt">Pick a random team</button><button class="btn sm alt" data-a="rscore">Reset points</button><button class="btn sm" data-a="home">Done — back to games</button></div>'+
+  (S.roster.length?'<p class="dim">Teams are shuffled at random each time a game starts. Select a name to move it to another team.</p>':'<p class="dim">No players yet. Add names here, or have people join from their phones and pick “I’m new”.</p>')+
+  '<div class="tcols">'+tm.map(function(t){return '<div class="tcol" style="--tc:'+t.col+'"><h3>Team '+t.name+'</h3>'+(t.members.map(chip).join('')||'<span class="dim">Nobody yet</span>')+'</div>'}).join('')+
   (un.length?'<div class="tcol" style="--tc:var(--line)"><h3>No team yet</h3>'+un.map(chip).join('')+'</div>':'')+'</div>';
 }
 
 /* ---------- random pick overlay ---------- */
-var spinDone=null;
+var ovQ=[];
+function showOv(fn){if(ov.hidden)fn();else ovQ.push(fn)}
 function spin(pool,final,team,label){
+  if(!ov.hidden){ovQ.push(function(){spin(pool,final,team,label)});return}
   ov.hidden=false;var k=0,delay=45,steps=pool.length>1?16:1;
   var col=team!=null&&team>=0?tc(team):'var(--c2)',sub=label||(team!=null&&team>=0?'Up next for Team '+tn(team):'Random pick');
   function tick(){
@@ -103,11 +119,23 @@ function spin(pool,final,team,label){
   tick();
 }
 function announce(title,rows){
+  if(!ov.hidden){ovQ.push(function(){announce(title,rows)});return}
   ov.hidden=false;
   ov.innerHTML='<div class="spin"><p>'+esc(title)+'</p><div class="ann">'+rows.map(function(r){return '<div style="--tc:'+tc(r.t)+'"><small>Team '+tn(r.t)+'</small><b>'+esc(r.n||'Anyone')+'</b></div>'}).join('')+'</div><button class="btn" id="ovok" data-a="ovclose">Let’s go</button></div>';
   $('#ovok').focus();
 }
-function closeOv(){ov.hidden=true;ov.innerHTML='';render(true)}
+function closeOv(){ov.hidden=true;ov.innerHTML='';render(true);var f=ovQ.shift();if(f)f()}
+function announceTeams(){
+  showOv(function(){ov.hidden=false;
+    ov.innerHTML='<div class="spin"><p>New random teams!</p><div class="ann tm">'+teamsArr().map(function(t){return '<div style="--tc:'+t.col+'"><small>Team '+t.name+'</small><span>'+(t.members.map(function(p){return esc(p.n)}).join('<br>')||'—')+'</span></div>'}).join('')+'</div><button class="btn" id="ovok" data-a="ovclose">Let’s go</button></div>';
+    $('#ovok').focus()});
+}
+var GIFT='<svg class="gift" viewBox="0 0 64 64"><rect x="8" y="26" width="48" height="32" rx="4" fill="var(--c0)"/><rect x="4" y="18" width="56" height="12" rx="3" fill="#ff6b5e"/><rect x="28" y="18" width="8" height="40" fill="var(--c2)"/><path d="M32 18c-6-12-20-12-16-2 2 4 10 3 16 2zm0 0c6-12 20-12 16-2-2 4-10 3-16 2z" fill="var(--c2)"/></svg>';
+function prize(name){
+  showOv(function(){ov.hidden=false;
+    ov.innerHTML='<div class="spin prize">'+GIFT+'<div class="big">'+esc(name)+'</div><p class="pz">wins a prize!</p><button class="btn" id="ovok" data-a="ovclose">Yay!</button></div>';
+    $('#ovok').focus()});
+}
 
 /* ---------- trivia ---------- */
 function trAsk(){G.ph='ask';G.ans={};G.pick=null;G.key=nk();G.turnTeam=G.phone?null:G.turn;if(G.phone){G.left=20;G.run=true;G.end=trReveal}}
@@ -121,7 +149,7 @@ function trReveal(){
   Object.keys(G.ans).forEach(function(n){if(G.ans[n]===c){G.right.push(n);var t=teamOf(n);if(t!=null&&t<S.teamCount)G.cor[t]++}});
   G.ph='reveal';render(true);
 }
-function trNext(){G.i++;G.turn=(G.turn+1)%S.teamCount;if(G.i>=G.qs.length){S.turn=G.turn;G.turnTeam=null;var mx=Math.max.apply(null,G.cor.slice(0,S.teamCount));G.won=[];if(mx>0)for(var t=0;t<S.teamCount;t++)if(G.cor[t]===mx){G.won.push(t);S.scores[t]+=2}save();go('tres');return}trAsk();render(true)}
+function trNext(){G.i++;G.turn=(G.turn+1)%S.teamCount;if(G.i>=G.qs.length){S.turn=G.turn;G.turnTeam=null;var mx=Math.max.apply(null,G.cor.slice(0,S.teamCount));G.won=[];if(mx>0)for(var t=0;t<S.teamCount;t++)if(G.cor[t]===mx)G.won.push(t);go('tres');G.won.forEach(function(t){award(t,2)});return}trAsk();render(true)}
 function vTrivia(){
   var q=G.qs[G.i],rev=G.ph==='reveal';
   var head=G.phone?'<span class="tag plain">Everyone answer on your phone</span>':'<span class="tag" style="--tc:'+tc(G.turn)+'">Team '+tn(G.turn)+'’s turn</span>';
@@ -135,60 +163,56 @@ function vTrivia(){
 }
 function vResults(){
   var tm=teamsArr().sort(function(a,b){return G.cor[b.i]-G.cor[a.i]}),w=G.won||[];
-  var h=!w.length?'Nobody scored this time':w.length>1?'It’s a tie! +2 points each to '+w.map(function(t){return 'Team '+tn(t)}).join(' and '):'Team '+tn(w[0])+' wins Trivia Night! +2 points';
-  return '<h1>'+h+'</h1><p class="dim">Most correct answers wins 2 points on the leaderboard.</p><div class="tcols">'+tm.map(function(t){return '<div class="tcol" style="--tc:'+t.col+'"><h3>Team '+t.name+'</h3><div class="timer">'+G.cor[t.i]+'</div><span class="dim">correct</span></div>'}).join('')+'</div><div class="row"><button class="btn" data-a="start" data-v="trivia" data-auto>Play again</button><button class="btn alt" data-a="home">All games</button></div>';
+  var h=!w.length?'Nobody scored this time':w.length>1?'It’s a tie! 2 points to everyone on '+w.map(function(t){return 'Team '+tn(t)}).join(' and '):'Team '+tn(w[0])+' wins Trivia Night! 2 points each';
+  return '<h1>'+h+'</h1><p class="dim">Everyone on the team with the most correct answers gets 2 points.</p><div class="tcols">'+tm.map(function(t){return '<div class="tcol" style="--tc:'+t.col+'"><h3>Team '+t.name+'</h3><div class="timer">'+G.cor[t.i]+'</div><span class="dim">correct</span></div>'}).join('')+'</div><div class="row"><button class="btn" data-a="start" data-v="trivia" data-auto>Play again</button><button class="btn alt" data-a="home">All games</button></div>';
 }
 
-/* ---------- sketch race ---------- */
+/* ---------- sketch race (no teams) ---------- */
 function skRound(){
   var w,n=0;do{w=Math.random()<.6?rnd(SKETCH.slice(0,20)):rnd(SKETCH);n++}while(G.used.indexOf(w)>=0&&n<50);G.used.push(w);
-  G.word=w;G.ph='intro';G.peek=false;G.key=nk();G.run=false;G.win=null;G.msg='';G.turnTeam=null;
-  G.dr=[];G.strokes=[];G.clr=[];G.wrong=[];
-  for(var t=0;t<S.teamCount;t++){G.dr.push(pickPlayer(t,true));G.strokes.push({});G.clr.push(0);G.wrong.push([])}
-  if(S.roster.length)announce('This round’s drawers',G.dr.map(function(n,t){return{t:t,n:n}}));
+  G.word=w;G.ph='intro';G.peek=false;G.key=nk();G.run=false;G.win='';G.msg='';G.turnTeam=null;G.strokes={};G.clr=0;G.wrong=[];G.dr=null;
+  var names=S.roster.map(function(p){return p.n});
+  if(names.length){var fresh=names.filter(function(x){return G.drawn.indexOf(x)<0});if(!fresh.length){G.drawn=[];fresh=names}
+    G.dr=rnd(fresh);G.drawn.push(G.dr);spin(names,G.dr,null,'Next drawer')}
 }
 function norm(x){return String(x||'').toLowerCase().replace(/[^a-z]/g,'')}
 function isRight(g){var a=norm(g),b=norm(G.word);return a===b||a===b+'s'||a+'s'===b||a===b+'es'}
-function skWin(t,who){
-  if(G.ph!=='play')return;G.run=false;G.ph='end';G.win=t;S.scores[t]++;save();
-  G.msg=(who?who+' got it for ':'')+'Team '+tn(t)+'! +1';render(true);
+function skBonus(){var el=60-G.left;return el<30?2:el<45?1:0}
+function skWin(name){
+  if(G.ph!=='play'||!name||name===G.dr)return;var db=G.dr?skBonus():0;G.run=false;G.ph='end';G.win=name;
+  G.msg=name+' got it! +1'+(db?' · '+G.dr+' +'+db:'');render(true);awardP(name,1);if(db)awardP(G.dr,db);
 }
+function skTimeout(){G.ph='end';G.msg='Time’s up! Nobody got it'+(G.dr?' — '+G.dr+' loses a point':'');render(true);if(G.dr)awardP(G.dr,-1)}
 function skGuess(name,g){
-  if(G.ph!=='play'||G.dr.indexOf(name)>=0)return false;
-  var t=teamOf(name);if(t==null||t>=S.teamCount)return false;
+  if(G.ph!=='play'||!name||name===G.dr)return false;
   g=String(g||'').replace(/\s+/g,' ').trim().slice(0,30);if(!g)return false;
-  if(isRight(g)){skWin(t,name);return false}
-  G.wrong[t].push(g);if(G.wrong[t].length>3)G.wrong[t].shift();return true;
+  if(isRight(g)){skWin(name);return false}
+  G.wrong.push({n:name,g:g});if(G.wrong.length>5)G.wrong.shift();return true;
 }
 function vSketch(){
-  var n=S.teamCount,i,panels='';
-  for(i=0;i<n;i++){
-    var d=G.dr[i],ph=d&&phoneOf(d);
-    var box=ph?'<div class="cvbox"><canvas id="cv'+i+'"></canvas></div>':'<div class="cvbox"><span class="paper">'+(d?esc(d)+' draws on paper':'Pick a drawer')+'</span></div>';
-    var foot=G.ph==='play'?'<div class="wr">'+(G.wrong[i].length?G.wrong[i].map(function(g){return '<s>'+esc(g)+'</s>'}).join(' '):'<span class="dim">No guesses yet</span>')+'</div><button class="btn sm alt" data-a="swin" data-v="'+i+'">Team '+tn(i)+' got it</button>':'';
-    panels+='<div class="rp'+(G.win===i?' won':'')+'" style="--tc:'+tc(i)+'"><div class="rh"><span class="tag">Team '+tn(i)+'</span> '+(d?esc(d):'')+'</div>'+box+foot+'</div>';
-  }
-  var anyPaper=G.dr.some(function(d){return !d||!phoneOf(d)});
-  var head;
-  if(G.ph==='intro')head='<h1>Sketch Race</h1><p>One drawer per team, same word. Teammates type guesses on their phones — first team to get it scores.</p>'+
-    (anyPaper?'<p class="dim">Drawers without a phone: press Peek (everyone else look away), then draw on paper and use the “got it” buttons.</p><div class="row"><span class="peek">'+(G.peek?esc(G.word):'• • • •')+'</span><button class="btn alt" data-a="speek">'+(G.peek?'Hide word':'Peek at word')+'</button></div>':'')+
-    '<div class="row"><button class="btn" data-a="sstart" data-auto>Start 90-second race</button></div>';
-  else if(G.ph==='play')head='<div class="top"><h1 style="margin:0">Draw! Guess on your phones</h1><span class="timer" id="timer">'+G.left+'</span><button class="btn sm alt" data-a="spass">End round</button></div>';
-  else head='<div class="top"><h1 style="margin:0">'+esc(G.msg)+'</h1><span class="msg" style="margin:0">The word was <b>'+esc(G.word)+'</b></span><button class="btn" data-a="snext" data-auto>Next round</button></div>';
-  return head+(G.ph==='intro'?'':'<div class="race" style="--n:'+n+'">'+panels+'</div>');
+  var d=G.dr,ph=d&&phoneOf(d),who=d?esc(d):'Someone';
+  var rules='<p class="dim">Right guess: +1 · Drawer: +2 if guessed in under 30s, +1 under 45s · Nobody gets it in 60s: drawer −1</p>';
+  if(G.ph==='intro')return '<h1>'+who+' is drawing!</h1>'+rules+
+    (ph?'<p>The word is on '+who+'’s phone. Everyone else: get ready to guess on your phones.</p>':'<p>'+who+' only: press Peek (everyone else look away), then draw on paper.</p><div class="row"><span class="peek">'+(G.peek?esc(G.word):'• • • •')+'</span><button class="btn alt" data-a="speek">'+(G.peek?'Hide word':'Peek at word')+'</button></div>')+
+    '<div class="row"><button class="btn" data-a="sstart" data-auto>Start 60-second round</button></div>';
+  var box=ph?'<div class="cvbox"><canvas id="cv"></canvas></div>':'<div class="cvbox"><span class="paper">'+who+' draws on paper</span></div>';
+  var side;
+  if(G.ph==='play'){var b=skBonus();
+    side='<div class="top"><span class="timer" id="timer">'+G.left+'</span><span class="tag plain">'+who+' earns +'+b+' if guessed now</span></div>'+
+      '<p class="wr">'+(G.wrong.length?G.wrong.map(function(x){return '<s>'+esc(x.g)+'</s>'}).join(' '):'<span class="dim">Wrong guesses show up here</span>')+'</p>'+
+      '<p class="dim">Guessed it out loud? Pick who:</p><div class="row">'+S.roster.filter(function(p){return p.n!==d}).map(function(p){return '<button class="btn sm alt" data-a="swin" data-v="'+esc(p.n)+'">'+esc(p.n)+'</button>'}).join('')+'</div>'+
+      '<div class="row"><button class="btn sm alt" data-a="spass">End round</button></div>';
+  }else side='<h1>'+esc(G.msg)+'</h1><p class="msg">The word was <b>'+esc(G.word)+'</b></p><div class="row"><button class="btn" data-a="snext" data-auto>Next drawer</button><button class="btn alt" data-a="home">All games</button></div>';
+  return '<div class="split">'+box+'<div>'+side+'</div></div>';
 }
 var drawQ=false;
 function drawTV(){
-  if(!G||!G.strokes)return;
-  for(var t=0;t<G.strokes.length;t++){
-    var cv=$('#cv'+t);if(!cv)continue;var r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;
-    if(cv.width!==Math.round(r.width*d)){cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d)}
-    var x=cv.getContext('2d');x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,r.width,r.height);
-    x.lineCap=x.lineJoin='round';x.lineWidth=Math.max(2,r.width/110);x.strokeStyle='#2a0a10';
-    var st=G.strokes[t];
-    Object.keys(st).forEach(function(id){var s=st[id],pen=false;x.beginPath();
-      for(var k=0;k+1<s.length;k+=2){if(s[k]==null||s[k+1]==null){pen=false;continue}var px=s[k]/1000*r.width,py=s[k+1]/1000*r.height;if(!pen){x.moveTo(px,py);x.lineTo(px+.1,py);pen=true}else x.lineTo(px,py)}x.stroke()});
-  }
+  var cv=$('#cv');if(!cv||!G||!G.strokes)return;var r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;
+  if(cv.width!==Math.round(r.width*d)){cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d)}
+  var x=cv.getContext('2d');x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,r.width,r.height);
+  x.lineCap=x.lineJoin='round';x.lineWidth=Math.max(2,r.width/110);x.strokeStyle='#2a0a10';
+  Object.keys(G.strokes).forEach(function(id){var s=G.strokes[id],pen=false;x.beginPath();
+    for(var k=0;k+1<s.length;k+=2){if(s[k]==null||s[k+1]==null){pen=false;continue}var px=s[k]/1000*r.width,py=s[k+1]/1000*r.height;if(!pen){x.moveTo(px,py);x.lineTo(px+.1,py);pen=true}else x.lineTo(px,py)}x.stroke()});
 }
 
 /* ---------- word duel ---------- */
@@ -201,10 +225,10 @@ function duelTimeout(){
 function duelSubmit(w,team){
   w=String(w).toLowerCase();if(!/^[a-z]{5}$/.test(w)){G.msg='Guesses need exactly 5 letters.';render();return}
   G.rows.push({w:w,t:team,r:judge(w,G.word)});G.cur='';
-  if(w===G.word){S.scores[team]+=1;save();G.done=true;G.run=false;G.turnTeam=null;G.msg='Team '+tn(team)+' solved it! +1 point'}
+  if(w===G.word){G.done=true;G.run=false;G.turnTeam=null;G.msg='Team '+tn(team)+' solved it! +1 point each';G.award=team}
   else if(G.rows.length>=6){G.done=true;G.run=false;G.turnTeam=null;G.msg='Out of rows. The word was '+G.word.toUpperCase()+'.'}
   else{G.turn=(G.turn+1)%S.teamCount;G.turnTeam=G.turn;G.msg='';G.left=60;G.run=true}
-  render(G.done);
+  render(G.done);if(G.award!=null){var a=G.award;G.award=null;award(a,1)}
 }
 function vDuel(){
   var rows='';for(var i=0;i<6;i++){var row=G.rows[i],h='';
@@ -221,12 +245,14 @@ function vDuel(){
 }
 
 /* ---------- clue rush ---------- */
-function clRound(){G.team=S.turn%S.teamCount;G.turnTeam=G.team;G.ph='intro';G.got=0;G.key=nk();G.run=false;G.giver=pickPlayer(G.team)}
+function clRound(){G.team=G.order;G.turnTeam=G.team;G.ph='intro';G.got=0;G.key=nk();G.run=false;G.giver=pickPlayer(G.team)}
 function clNext(){G.ci=(G.ci+1)%G.deck.length;G.key=nk()}
 function vClue(){
   var who=G.giver?esc(G.giver):'Someone on Team '+tn(G.team),ph=G.giver&&phoneOf(G.giver);
   if(G.ph==='intro')return '<h1>'+who+' gives clues for Team '+tn(G.team)+'</h1><p>Team '+tn(G.team)+': sit where you can’t see the TV. Everyone else watches the card and calls out banned words.'+(ph?' The card is also on '+who+'’s phone.':'')+'</p><div class="row"><button class="btn" data-a="cstart" data-auto>Start 60-second round</button></div>';
-  if(G.ph==='end')return '<h1>Team '+tn(G.team)+' got '+G.got+'!</h1><div class="row"><button class="btn" data-a="cnext" data-auto>Next team</button><button class="btn alt" data-a="home">All games</button></div>';
+  if(G.ph==='end')return '<h1>Team '+tn(G.team)+' got '+G.got+'!</h1><div class="row"><button class="btn" data-a="cnext" data-auto>'+(G.order+1<S.teamCount?'Next team':'See who won')+'</button></div>';
+  if(G.ph==='final'){var w=G.won,tm=teamsArr().sort(function(a,b){return G.cg[b.i]-G.cg[a.i]});
+    return '<h1>'+(!w.length?'Nobody scored this time':w.length>1?'It’s a tie! 1 point to everyone on '+w.map(function(t){return 'Team '+tn(t)}).join(' and '):'Team '+tn(w[0])+' wins Clue Rush! 1 point each')+'</h1><div class="tcols">'+tm.map(function(t){return '<div class="tcol" style="--tc:'+t.col+'"><h3>Team '+t.name+'</h3><div class="timer">'+G.cg[t.i]+'</div><span class="dim">words</span></div>'}).join('')+'</div><div class="row"><button class="btn" data-a="start" data-v="clue" data-auto>Play again</button><button class="btn alt" data-a="home">All games</button></div>'}
   var c=G.deck[G.ci];
   return '<div class="split"><div class="ccard" style="--tc:'+tc(G.team)+'"><h2>'+esc(c[0])+'</h2><small>Don’t say</small><ul>'+c.slice(1).map(function(b){return '<li>'+esc(b)+'</li>'}).join('')+'</ul></div><div><div class="timer" id="timer">'+G.left+'</div><p class="msg">'+G.got+' so far</p><div class="row"><button class="btn" data-a="cgot" data-auto>Got it! +1</button><button class="btn alt" data-a="cskip">Skip</button></div></div></div>';
 }
@@ -234,10 +260,11 @@ function vClue(){
 /* ---------- actions ---------- */
 function startGame(k){
   if(S.teamCount<2)S.teamCount=2;
+  S.scores=[0,0,0,0];S.turn=0;if(k!=='sketch'){shuffleTeams();if(S.roster.length>=2)announceTeams()}
   if(k==='trivia'){G={k:k,i:0,cor:[0,0,0,0],turn:S.turn%S.teamCount,phone:phones.size>0,qs:shuffle(shuffle(XTRIVIA).slice(0,5).concat(shuffle(TRIVIA).slice(0,5))).map(function(r){var o=shuffle(r.slice(1));return{q:r[0],o:o,c:o.indexOf(r[1])}})};trAsk();go('trivia')}
-  if(k==='sketch'){G={k:k,used:[]};skRound();go('sketch')}
+  if(k==='sketch'){G={k:k,used:[],drawn:[]};skRound();go('sketch')}
   if(k==='duel'){G={k:k,word:rnd(DUEL),rows:[],cur:'',turn:S.turn%S.teamCount,done:false,msg:'',key:nk(),left:60,run:true,end:duelTimeout};G.turnTeam=G.turn;go('duel')}
-  if(k==='clue'){G={k:k,deck:shuffle(XCLUE).concat(shuffle(CLUE)),ci:0};clRound();go('clue')}
+  if(k==='clue'){G={k:k,deck:shuffle(XCLUE).concat(shuffle(CLUE)),ci:0,order:0,cg:[0,0,0,0]};clRound();go('clue')}
 }
 function act(a,v){
   if(isPhone){phoneAct(a,v);return}
@@ -253,22 +280,22 @@ function act(a,v){
   case 'del':S.roster.splice(+v,1);save();render();break;
   case 'rndp':if(S.roster.length){p=rnd(S.roster);spin(S.roster.map(function(x){return x.n}),p.n,p.t,p.t!=null?'Random pick · Team '+tn(p.t):'Random pick')}break;
   case 'rndt':var t=Math.random()*S.teamCount|0;spin(teamsArr().map(function(x){return 'Team '+x.name}),'Team '+tn(t),t,'Random team');break;
-  case 'rscore':S.scores=[0,0,0,0];save();render();break;
+  case 'rscore':S.scores=[0,0,0,0];S.pts={};S.prized=[];save();render();break;
   case 'ovclose':closeOv();break;
   case 'tans':trAnswer(+v);break;
   case 'treveal':trReveal();break;
   case 'tnext':trNext();break;
   case 'speek':G.peek=!G.peek;render();break;
-  case 'sstart':G.ph='play';G.left=90;G.run=true;G.end=function(){G.ph='end';G.msg='Time’s up! Nobody got it';render(true)};render(true);break;
-  case 'swin':skWin(+v,'');break;
-  case 'spass':if(G.ph==='play'){G.run=false;G.ph='end';G.msg='Round ended';render(true)}break;
+  case 'sstart':G.ph='play';G.left=60;G.run=true;G.end=skTimeout;render(true);break;
+  case 'swin':skWin(v);break;
+  case 'spass':if(G.ph==='play'){G.run=false;G.ph='end';G.msg='Round ended — no points';render(true)}break;
   case 'snext':skRound();render(true);break;
   case 'key':duelKey(v);break;
-  case 'dnext':S.turn=(S.turn+1)%S.teamCount;startGame('duel');break;
+  case 'dnext':startGame('duel');break;
   case 'cstart':G.ph='play';G.left=60;G.run=true;G.end=function(){G.ph='end';render(true)};render(true);break;
-  case 'cgot':if(G.ph==='play'){G.got++;S.scores[G.team]++;save();clNext();render()}break;
+  case 'cgot':if(G.ph==='play'){G.got++;G.cg[G.team]++;S.scores[G.team]++;clNext();render()}break;
   case 'cskip':if(G.ph==='play'){clNext();render()}break;
-  case 'cnext':S.turn=(S.turn+1)%S.teamCount;clNext();clRound();render(true);break;
+  case 'cnext':G.order++;if(G.order>=S.teamCount){var mx=Math.max.apply(null,G.cg.slice(0,S.teamCount));G.won=[];if(mx>0)for(var i=0;i<S.teamCount;i++)if(G.cg[i]===mx)G.won.push(i);G.ph='final';G.turnTeam=null;S.scores=[0,0,0,0];render(true);G.won.forEach(function(t){award(t,1)})}else{clNext();clRound();render(true)}break;
   }
 }
 document.addEventListener('click',function(e){var b=e.target.closest('[data-a]');if(b){e.preventDefault();act(b.getAttribute('data-a'),b.getAttribute('data-v'))}});
@@ -303,7 +330,7 @@ document.addEventListener('keydown',function(e){
 });
 
 /* ---------- timer ---------- */
-setInterval(function(){if(!G||!G.run||isPhone)return;G.left--;var el=$('#timer');if(el)el.textContent=G.left;if(G.left<=0){G.run=false;G.end()}else push()},1000);
+setInterval(function(){if(!G||!G.run||isPhone||!ov.hidden)return;G.left--;var el=$('#timer');if(el)el.textContent=G.left;if(G.left<=0){G.run=false;G.end()}else push()},1000);
 
 /* ---------- live room: TV host ---------- */
 var room=null,R=null,code='',phones=new Map(),seen={};
@@ -352,18 +379,17 @@ function handleAct(name,a){
   return false;
 }
 function handleDraw(name,d){
-  if(!G||G.k!=='sketch'||!G.dr||d.r!==G.key||G.ph==='intro')return;
-  var tm=G.dr.indexOf(name);if(tm<0||!name)return;
-  if(d.c!==G.clr[tm]){G.clr[tm]=d.c;G.strokes[tm]={}}
+  if(!G||G.k!=='sketch'||!name||name!==G.dr||d.r!==G.key||G.ph==='intro')return;
+  if(d.c!==G.clr){G.clr=d.c;G.strokes={}}
   if(!Array.isArray(d.p)||d.p.length>400||typeof d.s!=='number'||d.s<0||d.s>8000||typeof d.id!=='number')return;
-  var s=G.strokes[tm][d.id]||(G.strokes[tm][d.id]=[]);
+  var s=G.strokes[d.id]||(G.strokes[d.id]=[]);
   d.p.forEach(function(v,j){if(typeof v==='number'&&v>=0&&v<=1000)s[d.s+j]=v});
   if(!drawQ){drawQ=true;requestAnimationFrame(function(){drawQ=false;drawTV()})}
 }
 function stForPhones(){
   var st={m:screen,key:G&&G.key||'',tn:S.teamCount,left:G&&G.run?G.left:null,roster:S.roster.slice(0,40).map(function(p){return[p.n,p.t==null?-1:p.t]})};
   if(G&&screen==='trivia'){var q=G.qs[G.i];st.tr={ph:G.ph,q:q.q,o:q.o,c:G.ph==='reveal'?q.c:-1,ph2:G.phone?1:0}}
-  if(G&&screen==='sketch')st.sk={ph:G.ph,dr:(G.dr||[]).map(function(x){return x||''}),w:G.word,win:G.win==null?-1:G.win};
+  if(G&&screen==='sketch')st.sk={ph:G.ph,dr:G.dr||'',w:G.word,win:G.win||''};
   if(G&&screen==='duel')st.du={t:G.turn,d:G.done?1:0,n:G.rows.length};
   if(G&&screen==='clue'){var c=G.deck[G.ci];st.cl={ph:G.ph,gv:G.giver||'',w:c[0],b:c.slice(1),t:G.team}}
   return st;
@@ -446,13 +472,12 @@ function phoneView(st){
     else if(tr.ph==='ask')body=timer+'<p class="msg">Locked in: '+'ABCD'[mine]+'</p><p class="dim">Waiting for everyone else…</p>';
     else body='<p class="msg">'+(mine==null?'No answer this time.':(mine===tr.c?'You got it!':'Not this time.'))+'</p><p>Answer: '+esc((tr.o||[])[tr.c])+'</p>';
   }else if(st.m==='sketch'&&sk){
-    var drs=Array.isArray(sk.dr)?sk.dr:[],me1=drs.indexOf(me.name)>=0;sig+='|'+sk.ph+'|'+me1;
-    if(me1&&sk.ph==='intro')body='<p class="msg">You’re drawing!</p><p>Your word: <b class="peek">'+esc(sk.w)+'</b></p><p class="dim">Draw here once the TV starts the race. No letters or numbers!</p>';
+    var me1=sk.dr===me.name;sig+='|'+sk.ph+'|'+me1;
+    if(me1&&sk.ph==='intro')body='<p class="msg">You’re drawing!</p><p>Your word: <b class="peek">'+esc(sk.w)+'</b></p><p class="dim">Draw here once the TV starts the round. No letters or numbers! Get it guessed in under 30 seconds for +2.</p>';
     else if(me1&&sk.ph==='play'){if(!pad||pad.key!==key)pad={key:key,id:0,clr:0,local:[],pts:null};body=timer+'<p>Draw: <b>'+esc(sk.w)+'</b></p><div class="cvbox"><canvas id="pad"></canvas></div><div class="row"><button class="btn alt" data-a="pclr">Clear</button></div>'}
-    else if(sk.ph==='play'&&t<0)body='<p class="msg">Join a team to guess</p><p>Ask whoever has the TV remote to put you on a team under Players &amp; teams.</p>';
-    else if(sk.ph==='play')body=timer+'<p class="msg">Guess the drawing!</p><form id="sgf"><input id="sg" maxlength="30" autocomplete="off" autocapitalize="none" placeholder="Type a guess"><button class="btn">Guess</button></form><p class="dim" id="gmsg">Watch your drawer on the TV. Guess as many times as you like.</p>';
-    else if(sk.ph==='end')body='<p class="msg">'+(sk.win>=0?'Team '+tn(sk.win)+' got it!':'Round over')+'</p><p>The word was <b>'+esc(sk.w)+'</b>.</p>';
-    else body='<p class="msg">Sketch Race</p><p>Drawers are getting their word. Get ready to type guesses!</p>';
+    else if(sk.ph==='play')body=timer+'<p class="msg">Guess the drawing!</p><form id="sgf"><input id="sg" maxlength="30" autocomplete="off" autocapitalize="none" placeholder="Type a guess"><button class="btn">Guess</button></form><p class="dim" id="gmsg">'+esc(sk.dr||'Someone')+' is drawing on the TV. First right guess gets a point.</p>';
+    else if(sk.ph==='end')body='<p class="msg">'+(sk.win===me.name?'You got it! +1':sk.win?esc(sk.win)+' got it!':'Round over')+'</p><p>The word was <b>'+esc(sk.w)+'</b>.</p>';
+    else body='<p class="msg">'+esc(sk.dr||'Someone')+' is drawing next</p><p>Get ready to type your guesses!</p>';
   }else if(st.m==='duel'&&du){
     sig+='|'+du.t+'|'+du.d+'|'+du.n;
     if(du.d)body='<p class="msg">Word finished!</p><p>Watch the TV.</p>';
