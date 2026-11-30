@@ -13,8 +13,10 @@ header{display:flex;align-items:center;gap:1em;flex-wrap:wrap;padding:.5em max(3
 .logo{font:1.6em/1 'Lilita One',sans-serif;color:var(--c2);background:none;border:0;padding:.1em .2em;border-radius:.3em;text-shadow:0 3px 0 #0008}
 .chip{margin-left:auto;background:var(--card);border:2px solid var(--line);border-radius:99px;padding:.3em .9em;font-size:.85em;color:var(--dim)}
 .chip b{color:var(--c2);font-size:1.35em;letter-spacing:.14em;margin:0 .15em}
-main{padding:0 max(3vw,14px) 5em;max-width:1600px;margin:0 auto}
-h1{font:clamp(24px,min(3vw,5.5vh),60px)/1.05 'Lilita One',sans-serif;margin:.25em 0 .45em;text-wrap:balance}
+main{padding:0 max(3vw,14px) 4.5em;max-width:none;margin:0 auto}
+main.home{padding-bottom:1em}
+.pw h1{font-size:clamp(26px,7vw,40px)}
+h1{font:2.1em/1.05 'Lilita One',sans-serif;margin:.25em 0 .45em;text-wrap:balance}
 h3{font:1.3em/1.1 'Lilita One',sans-serif;margin:0 0 .5em}
 p{margin:.3em 0 .8em}
 .dim{color:var(--dim)}
@@ -80,7 +82,7 @@ footer{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:.6
 /* trivia */
 .top{display:flex;flex-wrap:wrap;gap:.8em;align-items:center;justify-content:space-between}
 .timer{font:2.4em/1 'Lilita One',sans-serif;color:var(--c2)}
-.q{font-size:clamp(26px,2.9vw,56px);max-width:28em}
+.q{font-size:2.1em;max-width:28em}
 .opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8em}
 .opt{display:flex;gap:.7em;align-items:center;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:.8em;padding:.7em 1em;font-size:1.25em;font-weight:600;transition:transform .12s,opacity .2s}
 .opt b{flex:none;width:1.7em;height:1.7em;display:flex;align-items:center;justify-content:center;background:var(--c2);color:#0b1d12;border-radius:.4em;font-family:'Lilita One',sans-serif;font-weight:400}
@@ -123,6 +125,10 @@ footer{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:.6
 .key{min-width:2.2em;height:2.5em;border-radius:.4em;border:0;background:#ffffff24;font-weight:800;text-transform:uppercase;transition:transform .12s}
 .key.wide{padding:0 .8em}
 .key.k2{background:var(--c1);color:#062433}.key.k1{background:var(--c2);color:#3a2900}.key.k0{background:#ffffff0a;color:#ffffff55}
+/* legend */
+.legend{display:flex;flex-direction:column;gap:.35em;margin-top:1em;font-size:.9em}
+.legend span{display:flex;align-items:center;gap:.6em}
+.legend .tile{font-size:1em;width:1.6em;height:1.6em;font-style:normal}
 @media(max-width:900px){.duel{grid-template-columns:1fr;gap:1.2em;justify-items:center}}
 /* overlay */
 #ov{position:fixed;top:0;left:0;right:0;bottom:0;background:#06140dee;display:flex;align-items:center;justify-content:center;z-index:9;padding:1em}

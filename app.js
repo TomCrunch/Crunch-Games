@@ -16,9 +16,9 @@ sketch:'<svg viewBox="0 0 64 64"><path d="M6 56c10-6 14 2 24-4s10-10 20-8" fill=
 duel:'<svg viewBox="0 0 64 64"><rect x="2" y="20" width="18" height="18" rx="3" fill="var(--c1)"/><rect x="23" y="20" width="18" height="18" rx="3" fill="var(--c2)"/><rect x="44" y="20" width="18" height="18" rx="3" fill="#ffffff33"/><rect x="2" y="42" width="18" height="18" rx="3" fill="var(--c1)"/><rect x="23" y="42" width="18" height="18" rx="3" fill="var(--c1)"/><rect x="44" y="42" width="18" height="18" rx="3" fill="var(--c1)"/></svg>',
 clue:'<svg viewBox="0 0 64 64"><path d="M6 10h52v34H26l-12 12V44H6z" fill="var(--c3)"/><circle cx="32" cy="27" r="11" fill="none" stroke="#0b1d12" stroke-width="4"/><path d="M24 35l16-16" stroke="#0b1d12" stroke-width="4"/></svg>'};
 var GAMES=[
-{k:'trivia',t:'Trivia Night',d:'Ten questions. Teams take turns, or everyone answers on their phone.',m:'Remote or phones'},
+{k:'trivia',t:'Trivia Night',d:'Ten questions. Most correct answers wins 2 points.',m:'Remote or phones'},
 {k:'sketch',t:'Sketch Race',d:'One drawer per team, same secret word. Teammates type guesses on their phones; first team to get it scores.',m:'Best with phones'},
-{k:'duel',t:'Word Duel',d:'Teams take turns guessing one five-letter word. Fewer rows, more points.',m:'Remote or phones'},
+{k:'duel',t:'Word Duel',d:'Teams take turns guessing one five-letter word. The team that solves it scores.',m:'Remote or phones'},
 {k:'clue',t:'Clue Rush',d:'Get your team to say the word in 60 seconds without the banned words.',m:'Remote or phones'}];
 
 var S={roster:[],teamCount:2,scores:[0,0,0,0],turn:0};
@@ -53,9 +53,20 @@ function render(auto){
   if(auto)el=app.querySelector('[data-auto]');
   if(!el&&fk){el=document.getElementById(fk);if(!el){var all=app.querySelectorAll('[data-a]');for(var i=0;i<all.length;i++)if((all[i].getAttribute('data-a')+'|'+(all[i].getAttribute('data-v')||''))===fk){el=all[i];break}}}
   if(!el)el=app.querySelector('[data-auto]')||app.querySelector('button,input');
+  fit();
   if(ov.hidden&&el)el.focus({preventScroll:false});
   push();
 }
+/* scale text so each TV screen fills the display without scrolling */
+function fit(){
+  var b=document.body;b.style.fontSize='';app.className=screen==='home'?'home':'';
+  if(isPhone||innerWidth<700)return;
+  var f=parseFloat(getComputedStyle(b).fontSize),H=innerHeight,W=innerWidth;
+  function need(){return app.offsetTop+app.scrollHeight}
+  for(var i=0;i<5;i++){var r=H/need();if(Math.abs(r-1)<.02)break;f=Math.max(12,Math.min(48,f*Math.max(.6,Math.min(r,1.5))));b.style.fontSize=f+'px'}
+  for(i=0;i<12&&(need()>H||document.documentElement.scrollWidth>W)&&f>12;i++){f=f*.96;b.style.fontSize=f+'px'}
+}
+var fitT;addEventListener('resize',function(){clearTimeout(fitT);fitT=setTimeout(function(){if(!isPhone)render()},200)});
 function vScore(){var on=G&&G.turnTeam!=null?G.turnTeam:-1;return teamsArr().map(function(t){return '<div class="pod'+(t.i===on?' on':'')+'" style="--tc:'+t.col+'"><span>'+t.name+'</span><b>'+(S.scores[t.i]||0)+'</b></div>'}).join('')}
 function vHome(){
   return '<div class="hero"><div class="marquee"><h1>Holiday game night, on the big screen</h1><p>Use the remote’s arrows and OK. Phones can join as controllers, no accounts needed.</p></div>'+qrBox()+'</div>'+
@@ -102,15 +113,15 @@ function closeOv(){ov.hidden=true;ov.innerHTML='';render(true)}
 function trAsk(){G.ph='ask';G.ans={};G.pick=null;G.key=nk();G.turnTeam=G.phone?null:G.turn;if(G.phone){G.left=20;G.run=true;G.end=trReveal}}
 function trAnswer(j){
   if(G.ph!=='ask'||G.phone)return;var q=G.qs[G.i];G.pick=j;
-  if(j===q.c){S.scores[G.turn]++;save();G.msg='Correct! +1 Team '+tn(G.turn)}else G.msg='Not quite. It’s '+q.o[q.c]+'.';
+  if(j===q.c){G.cor[G.turn]++;G.msg='Correct! Team '+tn(G.turn)+' has '+G.cor[G.turn]+' right'}else G.msg='Not quite. It’s '+q.o[q.c]+'.';
   G.ph='reveal';render(true);
 }
 function trReveal(){
   if(G.ph!=='ask')return;G.run=false;var c=G.qs[G.i].c;G.right=[];
-  Object.keys(G.ans).forEach(function(n){if(G.ans[n]===c){G.right.push(n);var t=teamOf(n);if(t!=null&&t<S.teamCount)S.scores[t]++}});
-  save();G.ph='reveal';render(true);
+  Object.keys(G.ans).forEach(function(n){if(G.ans[n]===c){G.right.push(n);var t=teamOf(n);if(t!=null&&t<S.teamCount)G.cor[t]++}});
+  G.ph='reveal';render(true);
 }
-function trNext(){G.i++;G.turn=(G.turn+1)%S.teamCount;if(G.i>=G.qs.length){S.turn=G.turn;G.turnTeam=null;go('tres');return}trAsk();render(true)}
+function trNext(){G.i++;G.turn=(G.turn+1)%S.teamCount;if(G.i>=G.qs.length){S.turn=G.turn;G.turnTeam=null;var mx=Math.max.apply(null,G.cor.slice(0,S.teamCount));G.won=[];if(mx>0)for(var t=0;t<S.teamCount;t++)if(G.cor[t]===mx){G.won.push(t);S.scores[t]+=2}save();go('tres');return}trAsk();render(true)}
 function vTrivia(){
   var q=G.qs[G.i],rev=G.ph==='reveal';
   var head=G.phone?'<span class="tag plain">Everyone answer on your phone</span>':'<span class="tag" style="--tc:'+tc(G.turn)+'">Team '+tn(G.turn)+'’s turn</span>';
@@ -119,12 +130,13 @@ function vTrivia(){
   var foot='';
   if(!rev&&G.phone){var names=Object.keys(G.ans);foot='<p class="dim">Locked in: '+names.length+' of '+phones.size+(names.length?' · '+names.map(esc).join(', '):'')+'</p><button class="btn alt" data-a="treveal" data-auto>Reveal now</button>'}
   if(rev){var m=G.phone?(G.right.length?'Got it: '+G.right.map(esc).join(', '):'Nobody got that one.'):esc(G.msg);foot='<p class="msg">'+m+'</p><button class="btn" data-a="tnext" data-auto>'+(G.i===G.qs.length-1?'See final scores':'Next question')+'</button>'}
-  return '<div class="top"><span class="tag plain">Question '+(G.i+1)+' of '+G.qs.length+'</span>'+head+'<span class="timer" id="timer">'+(G.run?G.left:'')+'</span></div><h1 class="q">'+esc(q.q)+'</h1><div class="opts">'+opts+'</div>'+foot;
+  var tally='<span class="tag plain">Correct: '+teamsArr().map(function(t){return t.name+' '+G.cor[t.i]}).join(' · ')+'</span>';
+  return '<div class="top"><span class="tag plain">Question '+(G.i+1)+' of '+G.qs.length+'</span>'+tally+head+'<span class="timer" id="timer">'+(G.run?G.left:'')+'</span></div><h1 class="q">'+esc(q.q)+'</h1><div class="opts">'+opts+'</div>'+foot;
 }
 function vResults(){
-  var tm=teamsArr().sort(function(a,b){return (S.scores[b.i]||0)-(S.scores[a.i]||0)});
-  var tie=tm.length>1&&(S.scores[tm[0].i]||0)===(S.scores[tm[1].i]||0);
-  return '<h1>'+(tie?'It’s a tie at the top!':'Team '+tm[0].name+' leads!')+'</h1><div class="tcols">'+tm.map(function(t,i){return '<div class="tcol" style="--tc:'+t.col+'"><h3>'+(i+1)+'. Team '+t.name+'</h3><div class="timer">'+(S.scores[t.i]||0)+'</div></div>'}).join('')+'</div><div class="row"><button class="btn" data-a="start" data-v="trivia" data-auto>Play again</button><button class="btn alt" data-a="home">All games</button></div>';
+  var tm=teamsArr().sort(function(a,b){return G.cor[b.i]-G.cor[a.i]}),w=G.won||[];
+  var h=!w.length?'Nobody scored this time':w.length>1?'It’s a tie! +2 points each to '+w.map(function(t){return 'Team '+tn(t)}).join(' and '):'Team '+tn(w[0])+' wins Trivia Night! +2 points';
+  return '<h1>'+h+'</h1><p class="dim">Most correct answers wins 2 points on the leaderboard.</p><div class="tcols">'+tm.map(function(t){return '<div class="tcol" style="--tc:'+t.col+'"><h3>Team '+t.name+'</h3><div class="timer">'+G.cor[t.i]+'</div><span class="dim">correct</span></div>'}).join('')+'</div><div class="row"><button class="btn" data-a="start" data-v="trivia" data-auto>Play again</button><button class="btn alt" data-a="home">All games</button></div>';
 }
 
 /* ---------- sketch race ---------- */
@@ -182,12 +194,16 @@ function drawTV(){
 /* ---------- word duel ---------- */
 function judge(g,w){var r=[0,0,0,0,0],cnt={},i;for(i=0;i<5;i++){if(g[i]===w[i])r[i]=2;else cnt[w[i]]=(cnt[w[i]]||0)+1}for(i=0;i<5;i++){if(r[i]!==2&&cnt[g[i]]>0){r[i]=1;cnt[g[i]]--}}return r}
 function duelKey(v){if(G.done)return;if(v==='del')G.cur=G.cur.slice(0,-1);else if(v==='enter'){duelSubmit(G.cur,G.turn);return}else if(G.cur.length<5)G.cur+=v;G.msg='';render()}
+function duelTimeout(){
+  if(G.done)return;var was=G.turn;G.turn=(G.turn+1)%S.teamCount;G.turnTeam=G.turn;G.cur='';
+  G.msg='Time’s up for Team '+tn(was)+'!';G.left=60;G.run=true;render(true);
+}
 function duelSubmit(w,team){
   w=String(w).toLowerCase();if(!/^[a-z]{5}$/.test(w)){G.msg='Guesses need exactly 5 letters.';render();return}
   G.rows.push({w:w,t:team,r:judge(w,G.word)});G.cur='';
-  if(w===G.word){var pts=7-G.rows.length;S.scores[team]+=pts;save();G.done=true;G.turnTeam=null;G.msg='Team '+tn(team)+' solved it! +'+pts}
-  else if(G.rows.length>=6){G.done=true;G.turnTeam=null;G.msg='Out of rows. The word was '+G.word.toUpperCase()+'.'}
-  else{G.turn=(G.turn+1)%S.teamCount;G.turnTeam=G.turn;G.msg=''}
+  if(w===G.word){S.scores[team]+=1;save();G.done=true;G.run=false;G.turnTeam=null;G.msg='Team '+tn(team)+' solved it! +1 point'}
+  else if(G.rows.length>=6){G.done=true;G.run=false;G.turnTeam=null;G.msg='Out of rows. The word was '+G.word.toUpperCase()+'.'}
+  else{G.turn=(G.turn+1)%S.teamCount;G.turnTeam=G.turn;G.msg='';G.left=60;G.run=true}
   render(G.done);
 }
 function vDuel(){
@@ -199,8 +215,9 @@ function vDuel(){
   var kb=['qwertyuiop','asdfghjkl','zxcvbnm'].map(function(line,li){var keys=line.split('').map(function(c){return '<button class="key'+(st[c]!=null?' k'+st[c]:'')+'" data-a="key" data-v="'+c+'"'+(c==='a'?' data-auto':'')+'>'+c+'</button>'}).join('');
     if(li===2)keys='<button class="key wide" data-a="key" data-v="del">Del</button>'+keys+'<button class="key wide" data-a="key" data-v="enter">Enter</button>';return '<div class="kr">'+keys+'</div>'}).join('');
   var head=G.done?'<p class="msg">'+esc(G.msg)+'</p><div class="row"><button class="btn" data-a="dnext" data-auto>Next word</button><button class="btn alt" data-a="home">All games</button></div>':
-    '<p><span class="tag" style="--tc:'+tc(G.turn)+'">Team '+tn(G.turn)+'’s guess</span> <span class="dim">'+(G.msg?esc(G.msg):'Use the keys below, a keyboard, or a phone on that team.')+'</span></p>';
-  return '<h1>Word Duel</h1>'+head+'<div class="duel"><div class="board">'+rows+'</div>'+(G.done?'':'<div class="kb">'+kb+'</div>')+'</div>';
+    '<p><span class="tag" style="--tc:'+tc(G.turn)+'">Team '+tn(G.turn)+'’s guess</span> <span class="timer" id="timer" style="font-size:1.6em;vertical-align:middle;margin:0 .3em">'+G.left+'</span> <span class="dim">'+(G.msg?esc(G.msg):'Use the keys below, a keyboard, or a phone on that team.')+'</span></p>';
+  var key='<div class="legend"><span><i class="tile t2">a</i>Right letter, right spot</span><span><i class="tile t1">a</i>In the word, wrong spot</span><span><i class="tile t0">a</i>Not in the word</span></div>';
+  return '<h1>Word Duel</h1>'+head+'<div class="duel"><div class="board">'+rows+'</div><div>'+(G.done?'':'<div class="kb">'+kb+'</div>')+key+'</div></div>';
 }
 
 /* ---------- clue rush ---------- */
@@ -217,9 +234,9 @@ function vClue(){
 /* ---------- actions ---------- */
 function startGame(k){
   if(S.teamCount<2)S.teamCount=2;
-  if(k==='trivia'){G={k:k,i:0,turn:S.turn%S.teamCount,phone:phones.size>0,qs:shuffle(shuffle(XTRIVIA).slice(0,5).concat(shuffle(TRIVIA).slice(0,5))).map(function(r){var o=shuffle(r.slice(1));return{q:r[0],o:o,c:o.indexOf(r[1])}})};trAsk();go('trivia')}
+  if(k==='trivia'){G={k:k,i:0,cor:[0,0,0,0],turn:S.turn%S.teamCount,phone:phones.size>0,qs:shuffle(shuffle(XTRIVIA).slice(0,5).concat(shuffle(TRIVIA).slice(0,5))).map(function(r){var o=shuffle(r.slice(1));return{q:r[0],o:o,c:o.indexOf(r[1])}})};trAsk();go('trivia')}
   if(k==='sketch'){G={k:k,used:[]};skRound();go('sketch')}
-  if(k==='duel'){G={k:k,word:rnd(DUEL),rows:[],cur:'',turn:S.turn%S.teamCount,done:false,msg:'',key:nk()};G.turnTeam=G.turn;go('duel')}
+  if(k==='duel'){G={k:k,word:rnd(DUEL),rows:[],cur:'',turn:S.turn%S.teamCount,done:false,msg:'',key:nk(),left:60,run:true,end:duelTimeout};G.turnTeam=G.turn;go('duel')}
   if(k==='clue'){G={k:k,deck:shuffle(XCLUE).concat(shuffle(CLUE)),ci:0};clRound();go('clue')}
 }
 function act(a,v){
@@ -408,7 +425,7 @@ function phoneAct(a,v){
 }
 function myTeam(st){var r=(st.roster||[]).filter(function(x){return x[0]===me.name})[0];var t=r?r[1]:-1;return typeof t==='number'&&t>=0&&t<4?t:-1}
 function renderPhone(force){
-  $('#score').innerHTML='';hb.hidden=true;var sig,html;
+  $('#score').innerHTML='';hb.hidden=true;document.body.style.fontSize='';app.className='';var sig,html;
   if(!room){sig='noroom';html='<div class="pw"><h1>Phone controller</h1><p>Phone controllers couldn’t load here. Check the internet connection and reload.</p><button class="btn alt" data-a="tvmode">Back to TV mode</button></div>'}
   else if(!R){sig='code'+pc.err;html='<div class="pw"><h1>Join a game</h1><p>Enter the 4-letter code shown at the top of the TV.</p><form id="codef"><input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="ABCD" value="'+esc(pc.code)+'"><button class="btn">Join</button></form><p class="dim">'+esc(pc.err)+'</p><button class="btn alt" data-a="tvmode">Use this device as the TV instead</button></div>'}
   else if(!hostSt){sig='wait';html='<div class="pw"><h1>Looking for the TV…</h1><p>Make sure the TV shows code <b>'+esc(pc.code)+'</b>.</p><button class="btn alt" data-a="pleave">Try another code</button></div>'}
@@ -439,7 +456,7 @@ function phoneView(st){
   }else if(st.m==='duel'&&du){
     sig+='|'+du.t+'|'+du.d+'|'+du.n;
     if(du.d)body='<p class="msg">Word finished!</p><p>Watch the TV.</p>';
-    else if(t<0||t===du.t)body='<p class="msg">Your team’s guess</p><form id="guessf"><input id="gw" maxlength="5" autocapitalize="characters" autocomplete="off" placeholder="5 letters"><button class="btn">Guess</button></form><p class="dim" id="gmsg"></p>';
+    else if(t<0||t===du.t)body=timer+'<p class="msg">Your team’s guess</p><form id="guessf"><input id="gw" maxlength="5" autocapitalize="characters" autocomplete="off" placeholder="5 letters"><button class="btn">Guess</button></form><p class="dim" id="gmsg"></p>';
     else body='<p class="msg">Team '+tn(du.t)+' is guessing</p><p>Get your next word ready.</p>';
   }else if(st.m==='clue'&&cl){
     var g1=cl.gv===me.name;sig+='|'+cl.ph+'|'+g1;
