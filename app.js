@@ -1,0 +1,439 @@
+{
+var $=function(s){return document.querySelector(s)};
+var app=$('#app'),ov=$('#ov');
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.random()*(i+1)|0,t=a[i];a[i]=a[j];a[j]=t}return a}
+function rnd(a){return a[Math.random()*a.length|0]}
+function nk(){return Math.random().toString(36).slice(2,8)}
+var TEAMS=[['Holly','var(--c0)'],['Frost','var(--c1)'],['Tinsel','var(--c2)'],['Evergreen','var(--c3)']];
+function tn(i){return TEAMS[i]?TEAMS[i][0]:''}
+function tc(i){return TEAMS[i]?TEAMS[i][1]:'var(--line)'}
+
+var ICON={
+trivia:'<svg viewBox="0 0 64 64"><circle cx="32" cy="30" r="24" fill="var(--c0)"/><path d="M20 50l-4 10 14-7z" fill="var(--c0)"/><text x="32" y="43" text-anchor="middle" font-family="Lilita One,sans-serif" font-size="34" fill="#fff">?</text></svg>',
+sketch:'<svg viewBox="0 0 64 64"><path d="M6 56c10-6 14 2 24-4s10-10 20-8" fill="none" stroke="var(--c1)" stroke-width="4" stroke-linecap="round"/><path d="M18 44l4-12 26-26 8 8-26 26z" fill="var(--c2)"/><path d="M18 44l4-12 8 8z" fill="#f4d9b0"/><path d="M48 6l8 8 3-3-8-8z" fill="var(--c0)"/></svg>',
+duel:'<svg viewBox="0 0 64 64"><rect x="2" y="20" width="18" height="18" rx="3" fill="var(--c1)"/><rect x="23" y="20" width="18" height="18" rx="3" fill="var(--c2)"/><rect x="44" y="20" width="18" height="18" rx="3" fill="#ffffff33"/><rect x="2" y="42" width="18" height="18" rx="3" fill="var(--c1)"/><rect x="23" y="42" width="18" height="18" rx="3" fill="var(--c1)"/><rect x="44" y="42" width="18" height="18" rx="3" fill="var(--c1)"/></svg>',
+clue:'<svg viewBox="0 0 64 64"><path d="M6 10h52v34H26l-12 12V44H6z" fill="var(--c3)"/><circle cx="32" cy="27" r="11" fill="none" stroke="#0b1d12" stroke-width="4"/><path d="M24 35l16-16" stroke="#0b1d12" stroke-width="4"/></svg>'};
+var GAMES=[
+{k:'trivia',t:'Trivia Night',d:'Ten questions. Teams take turns, or everyone answers on their phone.',m:'Remote or phones'},
+{k:'sketch',t:'Sketch & Guess',d:'A random player draws a secret word while their team shouts guesses.',m:'Best with phones · paper works too'},
+{k:'duel',t:'Word Duel',d:'Teams take turns guessing one five-letter word. Fewer rows, more points.',m:'Remote or phones'},
+{k:'clue',t:'Clue Rush',d:'Get your team to say the word in 60 seconds without the banned words.',m:'Remote or phones'}];
+
+var S={roster:[],teamCount:2,scores:[0,0,0,0],turn:0};
+try{var sv=JSON.parse(localStorage.getItem('crunch-games')||'{}');if(sv&&sv.roster)S.roster=sv.roster;if(sv&&sv.teamCount)S.teamCount=sv.teamCount;if(sv&&sv.scores)S.scores=sv.scores}catch(e){}
+function save(){try{localStorage.setItem('crunch-games',JSON.stringify({roster:S.roster,teamCount:S.teamCount,scores:S.scores}))}catch(e){}}
+var recent=[],screen='home',G=null,isPhone=false;
+function teamsArr(){var a=[];for(var i=0;i<S.teamCount;i++)a.push({i:i,name:TEAMS[i][0],col:TEAMS[i][1],members:S.roster.filter(function(p){return p.t===i})});return a}
+function teamOf(n){for(var i=0;i<S.roster.length;i++)if(S.roster[i].n===n)return S.roster[i].t;return null}
+function pickPlayer(t){
+  var pool=S.roster.filter(function(p){return p.t===t});
+  if(!pool.length)pool=S.roster.filter(function(p){return p.t==null});
+  if(!pool.length)return null;
+  var fresh=pool.filter(function(p){return recent.indexOf(p.n)<0});
+  if(!fresh.length){recent=recent.filter(function(n){return !pool.some(function(p){return p.n===n})});fresh=pool}
+  var p=rnd(fresh);recent.push(p.n);
+  spin(pool.map(function(x){return x.n}),p.n,t);
+  return p.n;
+}
+
+/* ---------- rendering ---------- */
+function go(s){screen=s;render(true)}
+function render(auto){
+  if(isPhone){renderPhone(true);return}
+  var fa=document.activeElement,fk=null;
+  if(fa&&app.contains(fa))fk=fa.id||((fa.getAttribute('data-a')||'')+'|'+(fa.getAttribute('data-v')||''));
+  var V={home:vHome,players:vPlayers,trivia:vTrivia,tres:vResults,sketch:vSketch,duel:vDuel,clue:vClue};
+  app.innerHTML=(V[screen]||vHome)();
+  $('#score').innerHTML=screen==='home'?'':vScore();
+  if(screen==='sketch')drawTV();
+  var el=null;
+  if(auto)el=app.querySelector('[data-auto]');
+  if(!el&&fk){el=document.getElementById(fk);if(!el){var all=app.querySelectorAll('[data-a]');for(var i=0;i<all.length;i++)if((all[i].getAttribute('data-a')+'|'+(all[i].getAttribute('data-v')||''))===fk){el=all[i];break}}}
+  if(!el)el=app.querySelector('[data-auto]')||app.querySelector('button,input');
+  if(ov.hidden&&el)el.focus({preventScroll:false});
+  push();
+}
+function vScore(){var on=G&&G.turnTeam!=null?G.turnTeam:-1;return teamsArr().map(function(t){return '<div class="pod'+(t.i===on?' on':'')+'" style="--tc:'+t.col+'"><span>'+t.name+'</span><b>'+(S.scores[t.i]||0)+'</b></div>'}).join('')}
+function vHome(){
+  return '<div class="hero"><div class="marquee"><h1>Holiday game night, on the big screen</h1><p>Use the remote’s arrows and OK. Phones can join as controllers, no accounts needed.</p></div>'+qrBox()+'</div>'+
+  '<div class="cards">'+GAMES.map(function(g,i){return '<button class="card" data-a="start" data-v="'+g.k+'"'+(i===0?' data-auto':'')+'>'+ICON[g.k]+'<span class="ct">'+g.t+'</span><span class="cd">'+g.d+'</span><span class="cm">'+g.m+'</span></button>'}).join('')+'</div>'+
+  '<div class="row"><button class="btn" data-a="go" data-v="players">Players &amp; teams ('+S.roster.length+')</button><button class="btn alt" data-a="phone">Use this device as a phone controller</button></div>';
+}
+function vPlayers(){
+  var tm=teamsArr(),un=S.roster.filter(function(p){return p.t==null});
+  function chip(p){var i=S.roster.indexOf(p);return '<span class="pchip"><button class="n" data-a="cycle" data-v="'+i+'" title="Move to next team">'+esc(p.n)+'</button><button class="x" data-a="del" data-v="'+i+'" aria-label="Remove '+esc(p.n)+'">×</button></span>'}
+  return '<h1>Players &amp; teams</h1>'+
+  '<form id="addf" class="row"><input id="nm" maxlength="16" autocomplete="off" placeholder="Type a name" data-auto><button class="btn">Add</button></form>'+
+  '<div class="row"><span>Teams:</span>'+[2,3,4].map(function(n){return '<button class="btn sm '+(S.teamCount===n?'on':'alt')+'" data-a="tc" data-v="'+n+'">'+n+'</button>'}).join('')+
+  '<button class="btn sm" data-a="shuffle">Shuffle into teams</button><button class="btn sm alt" data-a="rndp">Pick a random player</button><button class="btn sm alt" data-a="rndt">Pick a random team</button><button class="btn sm alt" data-a="rscore">Reset scores</button></div>'+
+  (S.roster.length?'<p class="dim">Select a name to move it to the next team. Games pick each round’s drawer or clue-giver at random from the team on turn.</p>':'<p class="dim">No players yet. Add names here, or have people join from their phones and pick “I’m new”.</p>')+
+  '<div class="tcols">'+tm.map(function(t){return '<div class="tcol" style="--tc:'+t.col+'"><h3>Team '+t.name+' · '+(S.scores[t.i]||0)+'</h3>'+(t.members.map(chip).join('')||'<span class="dim">Nobody yet</span>')+'</div>'}).join('')+
+  (un.length?'<div class="tcol" style="--tc:var(--line)"><h3>No team yet</h3>'+un.map(chip).join('')+'</div>':'')+'</div>';
+}
+
+/* ---------- random pick overlay ---------- */
+var spinDone=null;
+function spin(pool,final,team,label){
+  ov.hidden=false;var k=0,delay=45,steps=pool.length>1?16:1;
+  var col=team!=null&&team>=0?tc(team):'var(--c2)',sub=label||(team!=null&&team>=0?'Up next for Team '+tn(team):'Random pick');
+  function tick(){
+    var done=k>=steps;
+    ov.innerHTML='<div class="spin" style="--tc:'+col+'"><p>'+esc(sub)+'</p><div class="big">'+esc(done?final:rnd(pool))+'</div>'+(done?'<button class="btn" id="ovok" data-a="ovclose">Let’s go</button>':'')+'</div>';
+    if(!done){k++;delay*=1.17;setTimeout(tick,delay)}else{$('#ovok').focus()}
+  }
+  tick();
+}
+function closeOv(){ov.hidden=true;ov.innerHTML='';render(true)}
+
+/* ---------- trivia ---------- */
+function trAsk(){G.ph='ask';G.ans={};G.pick=null;G.key=nk();G.turnTeam=G.phone?null:G.turn;if(G.phone){G.left=20;G.run=true;G.end=trReveal}}
+function trAnswer(j){
+  if(G.ph!=='ask'||G.phone)return;var q=G.qs[G.i];G.pick=j;
+  if(j===q.c){S.scores[G.turn]++;save();G.msg='Correct! +1 Team '+tn(G.turn)}else G.msg='Not quite. It’s '+q.o[q.c]+'.';
+  G.ph='reveal';render(true);
+}
+function trReveal(){
+  if(G.ph!=='ask')return;G.run=false;var c=G.qs[G.i].c;G.right=[];
+  Object.keys(G.ans).forEach(function(n){if(G.ans[n]===c){G.right.push(n);var t=teamOf(n);if(t!=null&&t<S.teamCount)S.scores[t]++}});
+  save();G.ph='reveal';render(true);
+}
+function trNext(){G.i++;G.turn=(G.turn+1)%S.teamCount;if(G.i>=G.qs.length){S.turn=G.turn;G.turnTeam=null;go('tres');return}trAsk();render(true)}
+function vTrivia(){
+  var q=G.qs[G.i],rev=G.ph==='reveal';
+  var head=G.phone?'<span class="tag plain">Everyone answer on your phone</span>':'<span class="tag" style="--tc:'+tc(G.turn)+'">Team '+tn(G.turn)+'’s turn</span>';
+  var opts=q.o.map(function(t,j){var cl='opt';if(rev)cl+=j===q.c?' ok':(j===G.pick?' bad':' no');var inner='<b>'+'ABCD'[j]+'</b><span>'+esc(t)+'</span>';
+    return (G.phone||rev)?'<div class="'+cl+'">'+inner+'</div>':'<button class="'+cl+'" data-a="tans" data-v="'+j+'"'+(j===0?' data-auto':'')+'>'+inner+'</button>'}).join('');
+  var foot='';
+  if(!rev&&G.phone){var names=Object.keys(G.ans);foot='<p class="dim">Locked in: '+names.length+' of '+phones.size+(names.length?' · '+names.map(esc).join(', '):'')+'</p><button class="btn alt" data-a="treveal" data-auto>Reveal now</button>'}
+  if(rev){var m=G.phone?(G.right.length?'Got it: '+G.right.map(esc).join(', '):'Nobody got that one.'):esc(G.msg);foot='<p class="msg">'+m+'</p><button class="btn" data-a="tnext" data-auto>'+(G.i===G.qs.length-1?'See final scores':'Next question')+'</button>'}
+  return '<div class="top"><span class="tag plain">Question '+(G.i+1)+' of '+G.qs.length+'</span>'+head+'<span class="timer" id="timer">'+(G.run?G.left:'')+'</span></div><h1 class="q">'+esc(q.q)+'</h1><div class="opts">'+opts+'</div>'+foot;
+}
+function vResults(){
+  var tm=teamsArr().sort(function(a,b){return (S.scores[b.i]||0)-(S.scores[a.i]||0)});
+  var tie=tm.length>1&&(S.scores[tm[0].i]||0)===(S.scores[tm[1].i]||0);
+  return '<h1>'+(tie?'It’s a tie at the top!':'Team '+tm[0].name+' leads!')+'</h1><div class="tcols">'+tm.map(function(t,i){return '<div class="tcol" style="--tc:'+t.col+'"><h3>'+(i+1)+'. Team '+t.name+'</h3><div class="timer">'+(S.scores[t.i]||0)+'</div></div>'}).join('')+'</div><div class="row"><button class="btn" data-a="start" data-v="trivia" data-auto>Play again</button><button class="btn alt" data-a="home">All games</button></div>';
+}
+
+/* ---------- sketch ---------- */
+function skRound(){
+  G.team=S.turn%S.teamCount;G.turnTeam=G.team;var w,n=0;do{w=Math.random()<.6?rnd(SKETCH.slice(0,20)):rnd(SKETCH);n++}while(G.used.indexOf(w)>=0&&n<50);G.used.push(w);
+  G.word=w;G.ph='intro';G.peek=false;G.key=nk();G.strokes={};G.clr=0;G.run=false;G.drawer=pickPlayer(G.team);
+}
+function skEnd(msg){G.run=false;G.ph='end';G.msg=msg;render(true)}
+function vSketch(){
+  var ph=G.drawer&&phoneOf(G.drawer),who=G.drawer?esc(G.drawer):'Team '+tn(G.team);
+  var canvas=ph?'<div class="cvbox"><canvas id="cv"></canvas></div>':'<div class="cvbox paper">Draw on paper!</div>';
+  if(G.ph==='intro')return '<h1>'+(G.drawer?who+' is drawing for Team '+tn(G.team):'Team '+tn(G.team)+', pick someone to draw')+'</h1>'+
+    (ph?'<p>The word is on '+who+'’s phone. Their drawing will appear here live.</p>':'<p>Drawer only: press Peek. Everyone else, look away from the TV.</p><div class="peek">'+(G.peek?esc(G.word):'• • • •')+'</div><div class="row"><button class="btn alt" data-a="speek">'+(G.peek?'Hide word':'Peek at word')+'</button></div>')+
+    '<div class="row"><button class="btn" data-a="sstart" data-auto>Start 60-second timer</button></div>';
+  var side=G.ph==='play'?'<div class="timer" id="timer">'+G.left+'</div><p class="msg">Team '+tn(G.team)+', shout your guesses!</p><div class="row"><button class="btn" data-a="sgot" data-auto>Got it! +1</button><button class="btn alt" data-a="spass">Pass</button></div>':
+    '<p class="msg">'+esc(G.msg)+'</p><p>The word was <b>'+esc(G.word)+'</b>.</p><div class="row"><button class="btn" data-a="snext" data-auto>Next team</button><button class="btn alt" data-a="home">All games</button></div>';
+  return '<div class="split">'+canvas+'<div>'+side+'</div></div>';
+}
+var drawQ=false;
+function drawTV(){
+  var cv=$('#cv');if(!cv)return;var r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;
+  if(cv.width!==Math.round(r.width*d)){cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d)}
+  var x=cv.getContext('2d');x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,r.width,r.height);
+  x.lineCap=x.lineJoin='round';x.lineWidth=Math.max(2,r.width/110);x.strokeStyle='#2a0a10';
+  Object.keys(G.strokes).forEach(function(id){var s=G.strokes[id],pen=false;x.beginPath();
+    for(var k=0;k+1<s.length;k+=2){if(s[k]==null||s[k+1]==null){pen=false;continue}var px=s[k]/1000*r.width,py=s[k+1]/1000*r.height;if(!pen){x.moveTo(px,py);x.lineTo(px+.1,py);pen=true}else x.lineTo(px,py)}x.stroke()});
+}
+
+/* ---------- word duel ---------- */
+function judge(g,w){var r=[0,0,0,0,0],cnt={},i;for(i=0;i<5;i++){if(g[i]===w[i])r[i]=2;else cnt[w[i]]=(cnt[w[i]]||0)+1}for(i=0;i<5;i++){if(r[i]!==2&&cnt[g[i]]>0){r[i]=1;cnt[g[i]]--}}return r}
+function duelKey(v){if(G.done)return;if(v==='del')G.cur=G.cur.slice(0,-1);else if(v==='enter'){duelSubmit(G.cur,G.turn);return}else if(G.cur.length<5)G.cur+=v;G.msg='';render()}
+function duelSubmit(w,team){
+  w=String(w).toLowerCase();if(!/^[a-z]{5}$/.test(w)){G.msg='Guesses need exactly 5 letters.';render();return}
+  G.rows.push({w:w,t:team,r:judge(w,G.word)});G.cur='';
+  if(w===G.word){var pts=7-G.rows.length;S.scores[team]+=pts;save();G.done=true;G.turnTeam=null;G.msg='Team '+tn(team)+' solved it! +'+pts}
+  else if(G.rows.length>=6){G.done=true;G.turnTeam=null;G.msg='Out of rows. The word was '+G.word.toUpperCase()+'.'}
+  else{G.turn=(G.turn+1)%S.teamCount;G.turnTeam=G.turn;G.msg=''}
+  render(G.done);
+}
+function vDuel(){
+  var rows='';for(var i=0;i<6;i++){var row=G.rows[i],h='';
+    if(row){for(var j=0;j<5;j++)h+='<span class="tile t'+row.r[j]+'">'+row.w[j]+'</span>';rows+='<div class="wrow" style="--tc:'+tc(row.t)+'"><i></i>'+h+'</div>'}
+    else if(i===G.rows.length&&!G.done){for(j=0;j<5;j++)h+='<span class="tile">'+(G.cur[j]||'')+'</span>';rows+='<div class="wrow" style="--tc:'+tc(G.turn)+'"><i></i>'+h+'</div>'}
+    else{for(j=0;j<5;j++)h+='<span class="tile"></span>';rows+='<div class="wrow"><i></i>'+h+'</div>'}}
+  var st={};G.rows.forEach(function(r){for(var j=0;j<5;j++){var c=r.w[j];st[c]=Math.max(st[c]==null?-1:st[c],r.r[j])}});
+  var kb=['qwertyuiop','asdfghjkl','zxcvbnm'].map(function(line,li){var keys=line.split('').map(function(c){return '<button class="key'+(st[c]!=null?' k'+st[c]:'')+'" data-a="key" data-v="'+c+'"'+(c==='a'?' data-auto':'')+'>'+c+'</button>'}).join('');
+    if(li===2)keys='<button class="key wide" data-a="key" data-v="del">Del</button>'+keys+'<button class="key wide" data-a="key" data-v="enter">Enter</button>';return '<div class="kr">'+keys+'</div>'}).join('');
+  var head=G.done?'<p class="msg">'+esc(G.msg)+'</p><div class="row"><button class="btn" data-a="dnext" data-auto>Next word</button><button class="btn alt" data-a="home">All games</button></div>':
+    '<p><span class="tag" style="--tc:'+tc(G.turn)+'">Team '+tn(G.turn)+'’s guess</span> <span class="dim">'+(G.msg?esc(G.msg):'Use the keys below, a keyboard, or a phone on that team.')+'</span></p>';
+  return '<h1>Word Duel</h1>'+head+'<div class="duel"><div class="board">'+rows+'</div>'+(G.done?'':'<div class="kb">'+kb+'</div>')+'</div>';
+}
+
+/* ---------- clue rush ---------- */
+function clRound(){G.team=S.turn%S.teamCount;G.turnTeam=G.team;G.ph='intro';G.got=0;G.key=nk();G.run=false;G.giver=pickPlayer(G.team)}
+function clNext(){G.ci=(G.ci+1)%G.deck.length;G.key=nk()}
+function vClue(){
+  var who=G.giver?esc(G.giver):'Someone on Team '+tn(G.team),ph=G.giver&&phoneOf(G.giver);
+  if(G.ph==='intro')return '<h1>'+who+' gives clues for Team '+tn(G.team)+'</h1><p>Team '+tn(G.team)+': sit where you can’t see the TV. Everyone else watches the card and calls out banned words.'+(ph?' The card is also on '+who+'’s phone.':'')+'</p><div class="row"><button class="btn" data-a="cstart" data-auto>Start 60-second round</button></div>';
+  if(G.ph==='end')return '<h1>Team '+tn(G.team)+' got '+G.got+'!</h1><div class="row"><button class="btn" data-a="cnext" data-auto>Next team</button><button class="btn alt" data-a="home">All games</button></div>';
+  var c=G.deck[G.ci];
+  return '<div class="split"><div class="ccard" style="--tc:'+tc(G.team)+'"><h2>'+esc(c[0])+'</h2><small>Don’t say</small><ul>'+c.slice(1).map(function(b){return '<li>'+esc(b)+'</li>'}).join('')+'</ul></div><div><div class="timer" id="timer">'+G.left+'</div><p class="msg">'+G.got+' so far</p><div class="row"><button class="btn" data-a="cgot" data-auto>Got it! +1</button><button class="btn alt" data-a="cskip">Skip</button></div></div></div>';
+}
+
+/* ---------- actions ---------- */
+function startGame(k){
+  if(S.teamCount<2)S.teamCount=2;
+  if(k==='trivia'){G={k:k,i:0,turn:S.turn%S.teamCount,phone:phones.size>0,qs:shuffle(shuffle(XTRIVIA).slice(0,5).concat(shuffle(TRIVIA).slice(0,5))).map(function(r){var o=shuffle(r.slice(1));return{q:r[0],o:o,c:o.indexOf(r[1])}})};trAsk();go('trivia')}
+  if(k==='sketch'){G={k:k,used:[]};skRound();go('sketch')}
+  if(k==='duel'){G={k:k,word:rnd(DUEL),rows:[],cur:'',turn:S.turn%S.teamCount,done:false,msg:'',key:nk()};G.turnTeam=G.turn;go('duel')}
+  if(k==='clue'){G={k:k,deck:shuffle(XCLUE).concat(shuffle(CLUE)),ci:0};clRound();go('clue')}
+}
+function act(a,v){
+  if(isPhone){phoneAct(a,v);return}
+  var p;
+  switch(a){
+  case 'home':G=null;go('home');break;
+  case 'go':go(v);break;
+  case 'start':startGame(v);break;
+  case 'phone':becomePhone();break;
+  case 'tc':S.teamCount=+v;S.roster.forEach(function(p){if(p.t!=null&&p.t>=S.teamCount)p.t=null});save();render();break;
+  case 'shuffle':shuffle(S.roster).forEach(function(p,i){p.t=i%S.teamCount});save();render();break;
+  case 'cycle':p=S.roster[+v];if(p){p.t=p.t==null?0:(p.t+1>=S.teamCount?null:p.t+1);save();render()}break;
+  case 'del':S.roster.splice(+v,1);save();render();break;
+  case 'rndp':if(S.roster.length){p=rnd(S.roster);spin(S.roster.map(function(x){return x.n}),p.n,p.t,p.t!=null?'Random pick · Team '+tn(p.t):'Random pick')}break;
+  case 'rndt':var t=Math.random()*S.teamCount|0;spin(teamsArr().map(function(x){return 'Team '+x.name}),'Team '+tn(t),t,'Random team');break;
+  case 'rscore':S.scores=[0,0,0,0];save();render();break;
+  case 'ovclose':closeOv();break;
+  case 'tans':trAnswer(+v);break;
+  case 'treveal':trReveal();break;
+  case 'tnext':trNext();break;
+  case 'speek':G.peek=!G.peek;render();break;
+  case 'sstart':G.ph='play';G.left=60;G.run=true;G.end=function(){skEnd('Time’s up!')};render(true);break;
+  case 'sgot':if(G.ph==='play'){S.scores[G.team]++;save();skEnd('Got it! +1 Team '+tn(G.team))}break;
+  case 'spass':if(G.ph==='play')skEnd('Passed.');break;
+  case 'snext':S.turn=(S.turn+1)%S.teamCount;skRound();render(true);break;
+  case 'key':duelKey(v);break;
+  case 'dnext':S.turn=(S.turn+1)%S.teamCount;startGame('duel');break;
+  case 'cstart':G.ph='play';G.left=60;G.run=true;G.end=function(){G.ph='end';render(true)};render(true);break;
+  case 'cgot':if(G.ph==='play'){G.got++;S.scores[G.team]++;save();clNext();render()}break;
+  case 'cskip':if(G.ph==='play'){clNext();render()}break;
+  case 'cnext':S.turn=(S.turn+1)%S.teamCount;clNext();clRound();render(true);break;
+  }
+}
+document.addEventListener('click',function(e){var b=e.target.closest('[data-a]');if(b){e.preventDefault();act(b.getAttribute('data-a'),b.getAttribute('data-v'))}});
+document.addEventListener('submit',function(e){
+  e.preventDefault();var id=e.target.id,inp;
+  if(id==='addf'){inp=$('#nm');addName(inp.value);render();var n=$('#nm');if(n)n.focus()}
+  else phoneSubmit(id);
+});
+function addName(n){n=String(n||'').replace(/\s+/g,' ').trim().slice(0,16);if(!n)return;if(S.roster.some(function(p){return p.n.toLowerCase()===n.toLowerCase()}))return;
+  var t=null;if(S.roster.some(function(p){return p.t!=null})){var c=teamsArr().map(function(x){return x.members.length});t=c.indexOf(Math.min.apply(null,c))}
+  S.roster.push({n:n,t:t});save()}
+
+/* ---------- remote control navigation ---------- */
+function focusables(){var root=ov.hidden?document:ov;return Array.prototype.filter.call(root.querySelectorAll('button:not([disabled]),input'),function(e){return e.offsetParent!==null})}
+function move(dx,dy){
+  var els=focusables(),cur=document.activeElement;if(els.indexOf(cur)<0){if(els[0])els[0].focus();return}
+  var r=cur.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,best=null,bs=1e9;
+  els.forEach(function(el){if(el===cur)return;var q=el.getBoundingClientRect(),ddx=q.left+q.width/2-cx,ddy=q.top+q.height/2-cy,along=ddx*dx+ddy*dy;if(along<=2)return;var perp=dx?Math.abs(ddy):Math.abs(ddx),sc=along+perp*2.2;if(sc<bs){bs=sc;best=el}});
+  if(best){best.focus();if(best.scrollIntoView)best.scrollIntoView({block:'nearest'})}
+}
+document.addEventListener('keydown',function(e){
+  var k=e.key,c=e.keyCode,tgt=e.target,inInput=tgt&&tgt.tagName==='INPUT';
+  if(k==='Escape'||k==='GoBack'||k==='BrowserBack'||c===461||c===10009||(k==='Backspace'&&!inInput&&screen!=='duel')){
+    e.preventDefault();if(!ov.hidden){closeOv();return}if(isPhone)return;if(screen!=='home'){G=null;go('home')}return}
+  var dir={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[k];
+  if(dir){if(inInput&&dir[0]&&tgt.value)return;e.preventDefault();move(dir[0],dir[1]);return}
+  if(!isPhone&&screen==='duel'&&G&&!G.done&&!inInput&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+    if(/^[a-z]$/i.test(k)){e.preventDefault();duelKey(k.toLowerCase());var en=app.querySelector('[data-v=enter]');if(en)en.focus()}
+    else if(k==='Backspace'){e.preventDefault();duelKey('del')}
+    else if(k==='Enter'&&!(tgt&&tgt.tagName==='BUTTON')){e.preventDefault();duelKey('enter')}
+  }
+});
+
+/* ---------- timer ---------- */
+setInterval(function(){if(!G||!G.run||isPhone)return;G.left--;var el=$('#timer');if(el)el.textContent=G.left;if(G.left<=0){G.run=false;G.end()}else push()},1000);
+
+/* ---------- live room: TV host ---------- */
+var room=null,R=null,code='',phones=new Map(),seen={};
+function net(h){$('#net').innerHTML=h}
+function phoneOf(n){var f=false;phones.forEach(function(p){if(p.name===n)f=true});return f}
+function netHost(){if(!R)return;net('Phones join with code <b>'+code+'</b> · '+phones.size+' connected')}
+var peer=null,conns=new Map();
+function joinURL(){return location.href.split('#')[0]+'#join-'+code}
+function qrBox(){
+  if(!R||isPhone)return '';var svg='';
+  try{var q=qrcode(0,'M');q.addData(joinURL());q.make();svg=q.createSvgTag({cellSize:4,margin:2,scalable:true})}catch(e){}
+  return '<div class="qr">'+svg+'<div><span class="dim">Join on a phone: scan, or open this site and enter</span><br><b>'+code+'</b></div></div>';
+}
+function hostStart(){
+  var L='BCDFGHJKLMNPQRSTVWXZ';code='';for(var i=0;i<4;i++)code+=L[Math.random()*L.length|0];
+  try{peer=new Peer('crunch-games-'+code.toLowerCase(),window.PEER_OPTS||{})}catch(e){net('Remote-only mode');return}
+  peer.on('open',function(){R={presence:function(){return Promise.resolve()},leave:function(){try{peer.destroy()}catch(e){}conns.clear();return Promise.resolve()}};netHost();if(!isPhone)render();});
+  peer.on('connection',function(c){
+    c.on('open',function(){conns.set(c.peer,c);push()});
+    c.on('data',function(d){if(d&&d.pres&&typeof d.pres==='object')onHostPeers({left:[],joined:[],updated:[{peer:c.peer,isMe:false,presence:d.pres}]})});
+    c.on('close',function(){conns.delete(c.peer);onHostPeers({left:[{peer:c.peer}],joined:[],updated:[]})});
+  });
+  peer.on('disconnected',function(){try{if(!peer.destroyed)peer.reconnect()}catch(e){}});
+  peer.on('error',function(e){if(e&&e.type==='unavailable-id'){try{peer.destroy()}catch(x){}hostStart()}else if(!R)net('Remote-only mode')});
+}
+function onHostPeers(ch){
+  var changed=false;
+  ch.left.forEach(function(p){if(phones.delete(p.peer))changed=true});
+  ch.joined.concat(ch.updated).forEach(function(p){
+    if(p.isMe)return;var pr=p.presence||{};if(pr.role!=='phone')return;
+    var name=typeof pr.name==='string'?pr.name.replace(/\s+/g,' ').trim().slice(0,16):'';
+    var old=phones.get(p.peer);if(!old||old.name!==name)changed=true;phones.set(p.peer,{name:name});
+    var a=pr.act;if(a&&typeof a.n==='number'&&a.n>(seen[p.peer]||0)){seen[p.peer]=a.n;if(handleAct(name,a))changed=true}
+    if(pr.draw&&typeof pr.draw==='object')handleDraw(name,pr.draw);
+  });
+  if(changed){netHost();if(!isPhone)render()}
+}
+function handleAct(name,a){
+  var t=a.t,v=a.v,ok=G&&a.k===G.key;
+  if(t==='join'){var had=S.roster.length;addName(v);return S.roster.length!==had||true}
+  if(!ok||!name)return false;
+  if(t==='ans'&&G.k==='trivia'&&G.phone&&G.ph==='ask'&&!(name in G.ans)&&v>=0&&v<4){G.ans[name]=v|0;if(Object.keys(G.ans).length>=phones.size){trReveal();return false}return true}
+  if(t==='guess'&&G.k==='duel'&&!G.done&&typeof v==='string'){var tm=teamOf(name);if(tm==null||tm===G.turn){duelSubmit(v,G.turn);return false}}
+  if(G.k==='sketch'&&name===G.drawer&&G.ph==='play'){if(t==='got')act('sgot');if(t==='pass')act('spass');return false}
+  if(G.k==='clue'&&name===G.giver&&G.ph==='play'){if(t==='got')act('cgot');if(t==='skip')act('cskip');return false}
+  return false;
+}
+function handleDraw(name,d){
+  if(!G||G.k!=='sketch'||name!==G.drawer||d.r!==G.key||G.ph==='intro')return;
+  if(d.c!==G.clr){G.clr=d.c;G.strokes={}}
+  if(!Array.isArray(d.p)||d.p.length>400||typeof d.s!=='number'||d.s<0||d.s>8000||typeof d.id!=='number')return;
+  var s=G.strokes[d.id]||(G.strokes[d.id]=[]);
+  d.p.forEach(function(v,j){if(typeof v==='number'&&v>=0&&v<=1000)s[d.s+j]=v});
+  if(!drawQ){drawQ=true;requestAnimationFrame(function(){drawQ=false;drawTV()})}
+}
+function stForPhones(){
+  var st={m:screen,key:G&&G.key||'',tn:S.teamCount,left:G&&G.run?G.left:null,roster:S.roster.slice(0,40).map(function(p){return[p.n,p.t==null?-1:p.t]})};
+  if(G&&screen==='trivia'){var q=G.qs[G.i];st.tr={ph:G.ph,q:q.q,o:q.o,c:G.ph==='reveal'?q.c:-1,ph2:G.phone?1:0}}
+  if(G&&screen==='sketch')st.sk={ph:G.ph,dr:G.drawer||'',w:G.word,t:G.team};
+  if(G&&screen==='duel')st.du={t:G.turn,d:G.done?1:0,n:G.rows.length};
+  if(G&&screen==='clue'){var c=G.deck[G.ci];st.cl={ph:G.ph,gv:G.giver||'',w:c[0],b:c.slice(1),t:G.team}}
+  return st;
+}
+var pushQ=false;
+function push(){if(!R||isPhone||pushQ)return;pushQ=true;setTimeout(function(){pushQ=false;var m={st:stForPhones()};conns.forEach(function(c){try{if(c.open)c.send(m)}catch(e){}})},30)}
+
+/* ---------- live room: phone controller ---------- */
+var me={name:'',seq:0},hostSt=null,pc={code:'',err:''},lastSig='',pad=null,answered={};
+try{me.name=localStorage.getItem('crunch-games-me')||''}catch(e){}
+function becomePhone(){
+  isPhone=true;G=null;if(R){R.leave().catch(function(){});R=null}phones.clear();
+  net('Phone controller');renderPhone(true);
+}
+function backToTV(){
+  isPhone=false;if(R){R.leave().catch(function(){});R=null}hostSt=null;
+  try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+  if(room)hostStart();else net('Remote-only mode');go('home');
+}
+function sendAct(t,v){if(!R)return;me.seq=Math.max(me.seq+1,Date.now());R.presence({act:{n:me.seq,t:t,v:v,k:hostSt?hostSt.key:''}}).catch(function(){})}
+function phoneJoin(c){
+  c=String(c||'').toUpperCase().replace(/[^A-Z]/g,'');pc.code=c;
+  if(c.length!==4){pc.err='Codes are 4 letters.';renderPhone(true);return}
+  pc.err='Joining…';renderPhone(true);
+  var p,done=false;
+  function fail(m){if(done)return;done=true;try{p.destroy()}catch(e){}R=null;pc.err=m;renderPhone(true)}
+  var to=setTimeout(function(){fail('Couldn’t reach the TV. Check the code and try again.')},12000);
+  try{p=new Peer(window.PEER_OPTS||{})}catch(e){fail('Couldn’t connect.');return}
+  p.on('error',function(e){clearTimeout(to);fail(e&&e.type==='peer-unavailable'?'No TV found with code '+c+'.':'Couldn’t connect. Try again.')});
+  p.on('open',function(){
+    var conn=p.connect('crunch-games-'+c.toLowerCase(),{reliable:true}),mp={role:'phone',name:me.name};
+    conn.on('open',function(){
+      done=true;clearTimeout(to);pc.err='';
+      R={presence:function(patch){Object.keys(patch).forEach(function(k){if(patch[k]===null)delete mp[k];else mp[k]=patch[k]});try{conn.send({pres:mp})}catch(e){}return Promise.resolve()},
+         leave:function(){try{p.destroy()}catch(e){}return Promise.resolve()}};
+      conn.on('data',function(d){if(d&&d.st&&typeof d.st==='object'){hostSt=d.st;renderPhone(false)}});
+      conn.on('close',function(){if(!R)return;R=null;hostSt=null;pc.err='Lost the TV. Join again with the code.';renderPhone(true)});
+      R.presence({});if(me.name)sendAct('join',me.name);renderPhone(true);
+    });
+  });
+}
+function setName(n){n=String(n||'').replace(/\s+/g,' ').trim().slice(0,16);if(!n)return;me.name=n;try{localStorage.setItem('crunch-games-me',n)}catch(e){}
+  if(R){R.presence({role:'phone',name:n}).catch(function(){});sendAct('join',n)}renderPhone(true)}
+function phoneSubmit(id){
+  if(id==='codef')phoneJoin($('#code').value);
+  if(id==='nnf')setName($('#nn').value);
+  if(id==='guessf'){var w=$('#gw').value.toLowerCase().replace(/[^a-z]/g,'');if(w.length!==5){$('#gmsg').textContent='Exactly 5 letters, please.';return}sendAct('guess',w);$('#gw').value='';$('#gmsg').textContent='Sent: '+w.toUpperCase()}
+}
+function phoneAct(a,v){
+  if(a==='home'||a==='tvmode'){backToTV();return}
+  if(a==='pleave'){if(R){R.leave().catch(function(){});R=null}hostSt=null;renderPhone(true);return}
+  if(a==='iam'){setName(v);return}
+  if(a==='rename'){me.name='';if(R)R.presence({name:''}).catch(function(){});renderPhone(true);return}
+  if(a==='pans'){answered[hostSt.key]=+v;sendAct('ans',+v);renderPhone(true);return}
+  if(a==='pgot')sendAct('got',1);
+  if(a==='pskip')sendAct('skip',1);
+  if(a==='ppass')sendAct('pass',1);
+  if(a==='pclr'&&pad){pad.clr++;pad.local=[];pad.pts=null;redrawPad();flushPad(true)}
+}
+function myTeam(st){var r=(st.roster||[]).filter(function(x){return x[0]===me.name})[0];var t=r?r[1]:-1;return typeof t==='number'&&t>=0&&t<4?t:-1}
+function renderPhone(force){
+  $('#score').innerHTML='';var sig,html;
+  if(!room){sig='noroom';html='<div class="pw"><h1>Phone controller</h1><p>Phone controllers couldn’t load here. Check the internet connection and reload.</p><button class="btn alt" data-a="tvmode">Back to TV mode</button></div>'}
+  else if(!R){sig='code'+pc.err;html='<div class="pw"><h1>Join a game</h1><p>Enter the 4-letter code shown at the top of the TV.</p><form id="codef"><input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="ABCD" value="'+esc(pc.code)+'"><button class="btn">Join</button></form><p class="dim">'+esc(pc.err)+'</p><button class="btn alt" data-a="tvmode">Use this device as the TV instead</button></div>'}
+  else if(!hostSt){sig='wait';html='<div class="pw"><h1>Looking for the TV…</h1><p>Make sure the TV shows code <b>'+esc(pc.code)+'</b>.</p><button class="btn alt" data-a="pleave">Try another code</button></div>'}
+  else if(!me.name){var names=(hostSt.roster||[]).map(function(r){return String(r[0])});sig='name'+names.join('|');
+    html='<div class="pw"><h1>Who are you?</h1><div class="pbtns">'+names.map(function(n){return '<button class="btn alt" data-a="iam" data-v="'+esc(n)+'">'+esc(n)+'</button>'}).join('')+'</div><p class="dim" style="margin-top:1em">I’m new:</p><form id="nnf"><input id="nn" maxlength="16" placeholder="Your name" autocomplete="off"><button class="btn">Join</button></form></div>'}
+  else{var v=phoneView(hostSt);sig=v.sig;html=v.html}
+  if(!force&&sig===lastSig){var t=$('#ptimer');if(t&&hostSt)t.textContent=hostSt.left==null?'':hostSt.left;return}
+  lastSig=sig;app.innerHTML=html;if($('#pad'))setupPad();
+}
+function phoneView(st){
+  var t=myTeam(st),key=String(st.key||''),sig=st.m+'|'+key+'|'+t,body='';
+  var head='<div class="pme" style="--tc:'+tc(t)+'">'+esc(me.name)+(t>=0?' · Team '+tn(t):'')+'<button class="lnk" data-a="rename">change</button></div>';
+  var timer='<div class="timer" id="ptimer">'+(st.left==null?'':esc(st.left))+'</div>';
+  var tr=st.tr,sk=st.sk,du=st.du,cl=st.cl;
+  if(st.m==='trivia'&&tr&&tr.ph2){
+    var mine=answered[key];sig+='|'+tr.ph+'|'+(mine!=null);
+    if(tr.ph==='ask'&&mine==null)body=timer+'<p>'+esc(tr.q)+'</p><div class="pbtns">'+(tr.o||[]).map(function(o,j){return '<button class="opt" data-a="pans" data-v="'+j+'"><b>'+'ABCD'[j]+'</b><span>'+esc(o)+'</span></button>'}).join('')+'</div>';
+    else if(tr.ph==='ask')body=timer+'<p class="msg">Locked in: '+'ABCD'[mine]+'</p><p class="dim">Waiting for everyone else…</p>';
+    else body='<p class="msg">'+(mine==null?'No answer this time.':(mine===tr.c?'You got it!':'Not this time.'))+'</p><p>Answer: '+esc((tr.o||[])[tr.c])+'</p>';
+  }else if(st.m==='sketch'&&sk){
+    var me1=sk.dr===me.name;sig+='|'+sk.ph+'|'+me1;
+    if(me1&&sk.ph==='intro')body='<p class="msg">You’re drawing!</p><p>Your word: <b class="peek">'+esc(sk.w)+'</b></p><p class="dim">Draw here once the TV starts the timer.</p>';
+    else if(me1&&sk.ph==='play'){if(!pad||pad.key!==key)pad={key:key,id:0,clr:0,local:[],pts:null};body=timer+'<p>Draw: <b>'+esc(sk.w)+'</b></p><div class="cvbox"><canvas id="pad"></canvas></div><div class="row"><button class="btn" data-a="pgot">They got it!</button><button class="btn alt" data-a="pclr">Clear</button><button class="btn alt" data-a="ppass">Pass</button></div>'}
+    else if(me1)body='<p class="msg">Round over</p><p>Watch the TV for the next drawer.</p>';
+    else body='<p class="msg">'+esc(sk.dr||'Someone')+' is drawing</p><p>'+(t===sk.t?'Shout your guesses!':'Watch the TV and enjoy.')+'</p>';
+  }else if(st.m==='duel'&&du){
+    sig+='|'+du.t+'|'+du.d+'|'+du.n;
+    if(du.d)body='<p class="msg">Word finished!</p><p>Watch the TV.</p>';
+    else if(t<0||t===du.t)body='<p class="msg">Your team’s guess</p><form id="guessf"><input id="gw" maxlength="5" autocapitalize="characters" autocomplete="off" placeholder="5 letters"><button class="btn">Guess</button></form><p class="dim" id="gmsg"></p>';
+    else body='<p class="msg">Team '+tn(du.t)+' is guessing</p><p>Get your next word ready.</p>';
+  }else if(st.m==='clue'&&cl){
+    var g1=cl.gv===me.name;sig+='|'+cl.ph+'|'+g1;
+    if(g1&&cl.ph==='play')body=timer+'<div class="ccard" style="--tc:'+tc(cl.t)+'"><h2>'+esc(cl.w)+'</h2><small>Don’t say</small><ul>'+(cl.b||[]).map(function(b){return '<li>'+esc(b)+'</li>'}).join('')+'</ul></div><div class="row"><button class="btn" data-a="pgot">Got it!</button><button class="btn alt" data-a="pskip">Skip</button></div>';
+    else if(g1)body='<p class="msg">You’re giving clues!</p><p>Cards show up here when the TV starts the round.</p>';
+    else body='<p class="msg">'+esc(cl.gv||'Someone')+' is giving clues</p><p>'+(t===cl.t?'Guess out loud!':'Watch for banned words!')+'</p>';
+  }else body='<p class="msg">You’re in!</p><p>Watch the TV. When a game needs you, it’ll show up here.</p>';
+  return{sig:sig,html:'<div class="pw">'+head+body+'</div>'};
+}
+function setupPad(){
+  var cv=$('#pad'),r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);
+  pad.cv=cv;redrawPad();
+  cv.onpointerdown=function(e){e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(x){}pad.id++;pad.pts=[];pad.local.push(pad.pts);addPt(e)};
+  cv.onpointermove=function(e){if(pad.pts){e.preventDefault();addPt(e)}};
+  cv.onpointerup=cv.onpointercancel=function(){flushPad(true);pad.pts=null};
+}
+function redrawPad(){
+  var cv=pad&&pad.cv;if(!cv||!document.body.contains(cv))return;var r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1,x=cv.getContext('2d');
+  x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,r.width,r.height);x.lineCap=x.lineJoin='round';x.lineWidth=Math.max(2,r.width/110);x.strokeStyle='#2a0a10';
+  pad.local.forEach(function(s){x.beginPath();for(var k=0;k+1<s.length;k+=2){var px=s[k]/1000*r.width,py=s[k+1]/1000*r.height;if(!k){x.moveTo(px,py);x.lineTo(px+.1,py)}else x.lineTo(px,py)}x.stroke()});
+}
+var padQ=false;
+function addPt(e){var r=pad.cv.getBoundingClientRect(),X=Math.round((e.clientX-r.left)/r.width*1000),Y=Math.round((e.clientY-r.top)/r.height*1000);
+  X=Math.max(0,Math.min(1000,X));Y=Math.max(0,Math.min(1000,Y));if(pad.pts.length>7900)return;pad.pts.push(X,Y);redrawPad();
+  if(!padQ){padQ=true;setTimeout(function(){padQ=false;flushPad()},45)}}
+function flushPad(){if(!R||!pad)return;var p=pad.pts||pad.local[pad.local.length-1]||[],s=Math.max(0,p.length-200);s-=s%2;
+  R.presence({draw:{r:pad.key,id:pad.id,s:s,p:p.slice(s),c:pad.clr}}).catch(function(){})}
+
+/* ---------- snow ---------- */
+(function(){var sn=document.createElement('div'),h='';sn.id='snow';for(var i=0;i<36;i++){var z=(Math.random()*.45+.25).toFixed(2);h+='<i style="left:'+(Math.random()*100).toFixed(1)+'%;width:'+z+'em;height:'+z+'em;animation-duration:'+(9+Math.random()*10).toFixed(1)+'s;animation-delay:-'+(Math.random()*19).toFixed(1)+'s;opacity:'+(.3+Math.random()*.5).toFixed(2)+'"></i>'}sn.innerHTML=h;document.body.insertBefore(sn,document.body.firstChild)})();
+
+/* ---------- start ---------- */
+room=typeof Peer==='function';
+var jm=/^#join-([A-Za-z]{4})$/.exec(location.hash);
+if(jm){isPhone=true;net('Phone controller');try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}phoneJoin(jm[1])}
+else if(location.hash==='#phone'){becomePhone()}
+else{render(true);if(room)hostStart();else net('Remote-only mode')}
+}
