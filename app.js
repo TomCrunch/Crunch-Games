@@ -1,4 +1,5 @@
 {
+var VER='9';
 var $=function(s){return document.querySelector(s)};
 var app=$('#app'),ov=$('#ov');
 var hb=document.createElement('button');hb.className='btn sm alt hb';hb.setAttribute('data-a','home');hb.textContent='← All games';hb.hidden=true;$('header .logo').insertAdjacentElement('afterend',hb);
@@ -401,7 +402,7 @@ function handleDraw(name,d){
   if(!drawQ){drawQ=true;requestAnimationFrame(function(){drawQ=false;drawTV()})}
 }
 function stForPhones(){
-  var st={m:screen,key:G&&G.key||'',tn:S.teamCount,left:G&&G.run?G.left:null,roster:S.roster.slice(0,40).map(function(p){return[p.n,p.t==null?-1:p.t]})};
+  var st={v:VER,m:screen,key:G&&G.key||'',tn:S.teamCount,left:G&&G.run?G.left:null,roster:S.roster.slice(0,40).map(function(p){return[p.n,p.t==null?-1:p.t]})};
   if(G&&screen==='trivia'){var q=G.qs[G.i];st.tr={ph:G.ph,q:q.q,o:q.o,c:G.ph==='reveal'?q.c:-1,ph2:G.phone?1:0}}
   if(G&&screen==='sketch')st.sk={ph:G.ph,dr:G.dr||'',w:G.word,win:G.win||''};
   if(G&&screen==='duel')st.du={t:G.turn,d:G.done?1:0,n:G.rows.length};
@@ -439,7 +440,9 @@ function phoneJoin(c){
       done=true;clearTimeout(to);pc.err='';
       R={presence:function(patch){Object.keys(patch).forEach(function(k){if(patch[k]===null)delete mp[k];else mp[k]=patch[k]});try{conn.send({pres:mp})}catch(e){}return Promise.resolve()},
          leave:function(){try{p.destroy()}catch(e){}return Promise.resolve()}};
-      conn.on('data',function(d){if(d&&d.st&&typeof d.st==='object'){hostSt=d.st;renderPhone(false)}});
+      conn.on('data',function(d){if(d&&d.st&&typeof d.st==='object'){
+        var hv=String(d.st.v||'');try{if(hv!==VER&&sessionStorage.getItem('cg-upd')!==hv){sessionStorage.setItem('cg-upd',hv);location.replace(location.pathname+'?v='+encodeURIComponent(hv)+'#join-'+pc.code);return}}catch(e){}
+        hostSt=d.st;renderPhone(false)}});
       conn.on('close',function(){if(!R)return;R=null;hostSt=null;pc.err='Lost the TV. Join again with the code.';renderPhone(true)});
       R.presence({});if(me.name)sendAct('join',me.name);renderPhone(true);
     });
