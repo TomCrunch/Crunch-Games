@@ -1,6 +1,7 @@
 {
 var $=function(s){return document.querySelector(s)};
 var app=$('#app'),ov=$('#ov');
+var hb=document.createElement('button');hb.className='btn sm alt hb';hb.setAttribute('data-a','home');hb.textContent='← All games';hb.hidden=true;$('header .logo').insertAdjacentElement('afterend',hb);
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.random()*(i+1)|0,t=a[i];a[i]=a[j];a[j]=t}return a}
 function rnd(a){return a[Math.random()*a.length|0]}
@@ -46,6 +47,7 @@ function render(auto){
   var V={home:vHome,players:vPlayers,trivia:vTrivia,tres:vResults,sketch:vSketch,duel:vDuel,clue:vClue};
   app.innerHTML=(V[screen]||vHome)();
   $('#score').innerHTML=screen==='home'?'':vScore();
+  hb.hidden=screen==='home';
   if(screen==='sketch')drawTV();
   var el=null;
   if(auto)el=app.querySelector('[data-auto]');
@@ -58,7 +60,12 @@ function vScore(){var on=G&&G.turnTeam!=null?G.turnTeam:-1;return teamsArr().map
 function vHome(){
   return '<div class="hero"><div class="marquee"><h1>Holiday game night, on the big screen</h1><p>Use the remote’s arrows and OK. Phones can join as controllers, no accounts needed.</p></div>'+qrBox()+'</div>'+
   '<div class="cards">'+GAMES.map(function(g,i){return '<button class="card" data-a="start" data-v="'+g.k+'"'+(i===0?' data-auto':'')+'>'+ICON[g.k]+'<span class="ct">'+g.t+'</span><span class="cd">'+g.d+'</span><span class="cm">'+g.m+'</span></button>'}).join('')+'</div>'+
-  '<div class="row"><button class="btn" data-a="go" data-v="players">Players &amp; teams ('+S.roster.length+')</button><button class="btn alt" data-a="phone">Use this device as a phone controller</button></div>';
+  '<div class="row"><button class="btn" data-a="go" data-v="players">Players &amp; teams ('+S.roster.length+')</button><button class="btn alt" data-a="phone">Use this device as a phone controller</button></div>'+vBoard();
+}
+function vBoard(){
+  var tm=teamsArr().sort(function(a,b){return (S.scores[b.i]||0)-(S.scores[a.i]||0)}),top=S.scores[tm[0].i]||0;
+  return '<div class="lb"><h3>Leaderboard</h3><div class="lbr">'+tm.map(function(t,i){var sc=S.scores[t.i]||0;
+    return '<div class="lbt'+(sc>0&&sc===top?' lead':'')+'" style="--tc:'+t.col+'"><span class="lbn">'+(i+1)+'</span><div><b>Team '+t.name+'</b><small>'+(t.members.length?t.members.map(function(p){return esc(p.n)}).join(', '):'No players yet')+'</small></div><span class="lbs">'+sc+'</span></div>'}).join('')+'</div></div>';
 }
 function vPlayers(){
   var tm=teamsArr(),un=S.roster.filter(function(p){return p.t==null});
@@ -66,7 +73,7 @@ function vPlayers(){
   return '<h1>Players &amp; teams</h1>'+
   '<form id="addf" class="row"><input id="nm" maxlength="16" autocomplete="off" placeholder="Type a name" data-auto><button class="btn">Add</button></form>'+
   '<div class="row"><span>Teams:</span>'+[2,3,4].map(function(n){return '<button class="btn sm '+(S.teamCount===n?'on':'alt')+'" data-a="tc" data-v="'+n+'">'+n+'</button>'}).join('')+
-  '<button class="btn sm" data-a="shuffle">Shuffle into teams</button><button class="btn sm alt" data-a="rndp">Pick a random player</button><button class="btn sm alt" data-a="rndt">Pick a random team</button><button class="btn sm alt" data-a="rscore">Reset scores</button></div>'+
+  '<button class="btn sm" data-a="shuffle">Shuffle into teams</button><button class="btn sm alt" data-a="rndp">Pick a random player</button><button class="btn sm alt" data-a="rndt">Pick a random team</button><button class="btn sm alt" data-a="rscore">Reset scores</button><button class="btn sm" data-a="home">Done — back to games</button></div>'+
   (S.roster.length?'<p class="dim">Select a name to move it to the next team. Games pick each round’s drawer or clue-giver at random from the team on turn.</p>':'<p class="dim">No players yet. Add names here, or have people join from their phones and pick “I’m new”.</p>')+
   '<div class="tcols">'+tm.map(function(t){return '<div class="tcol" style="--tc:'+t.col+'"><h3>Team '+t.name+' · '+(S.scores[t.i]||0)+'</h3>'+(t.members.map(chip).join('')||'<span class="dim">Nobody yet</span>')+'</div>'}).join('')+
   (un.length?'<div class="tcol" style="--tc:var(--line)"><h3>No team yet</h3>'+un.map(chip).join('')+'</div>':'')+'</div>';
@@ -401,7 +408,7 @@ function phoneAct(a,v){
 }
 function myTeam(st){var r=(st.roster||[]).filter(function(x){return x[0]===me.name})[0];var t=r?r[1]:-1;return typeof t==='number'&&t>=0&&t<4?t:-1}
 function renderPhone(force){
-  $('#score').innerHTML='';var sig,html;
+  $('#score').innerHTML='';hb.hidden=true;var sig,html;
   if(!room){sig='noroom';html='<div class="pw"><h1>Phone controller</h1><p>Phone controllers couldn’t load here. Check the internet connection and reload.</p><button class="btn alt" data-a="tvmode">Back to TV mode</button></div>'}
   else if(!R){sig='code'+pc.err;html='<div class="pw"><h1>Join a game</h1><p>Enter the 4-letter code shown at the top of the TV.</p><form id="codef"><input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="ABCD" value="'+esc(pc.code)+'"><button class="btn">Join</button></form><p class="dim">'+esc(pc.err)+'</p><button class="btn alt" data-a="tvmode">Use this device as the TV instead</button></div>'}
   else if(!hostSt){sig='wait';html='<div class="pw"><h1>Looking for the TV…</h1><p>Make sure the TV shows code <b>'+esc(pc.code)+'</b>.</p><button class="btn alt" data-a="pleave">Try another code</button></div>'}

@@ -57,6 +57,15 @@ header,main{position:relative;z-index:1}
 .cm{margin-top:auto;padding-top:.4em;font-size:.8em;font-weight:800;color:var(--c2)}
 @media(max-width:640px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.cards{grid-template-columns:1fr}}
+/* leaderboard */
+.hb[hidden]{display:none}
+.lb{margin-top:.6em}.lb h3{margin:0 0 .4em}
+.lbr{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:.6em}
+.lbt{display:flex;align-items:center;gap:.7em;background:var(--stage);border:2px solid var(--line);border-left:.4em solid var(--tc);border-radius:.8em;padding:.45em .8em}
+.lbt div{flex:1;display:flex;flex-direction:column}.lbt small{color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lbn{font:1.2em/1 'Lilita One',sans-serif;color:var(--dim)}
+.lbs{font:1.9em/1 'Lilita One',sans-serif;color:var(--tc)}
+.lbt.lead{box-shadow:0 0 0 .14em var(--tc),0 0 1.2em var(--tc)}
 /* scores */
 footer{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:.6em;justify-content:center;padding:1.4em .6em .7em;background:linear-gradient(transparent,var(--bg) 45%);pointer-events:none}
 .pod{display:flex;gap:.6em;align-items:baseline;background:var(--card);border-top:.3em solid var(--tc);border-radius:.6em;padding:.25em 1em}
