@@ -1,5 +1,5 @@
 {
-var VER='9';
+var VER='10';
 var $=function(s){return document.querySelector(s)};
 var app=$('#app'),ov=$('#ov');
 var hb=document.createElement('button');hb.className='btn sm alt hb';hb.setAttribute('data-a','home');hb.textContent='← All games';hb.hidden=true;$('header .logo').insertAdjacentElement('afterend',hb);
@@ -172,7 +172,7 @@ function vResults(){
 function skRound(){
   var w,n=0;do{w=Math.random()<.6?rnd(SKETCH.slice(0,20)):rnd(SKETCH);n++}while(G.used.indexOf(w)>=0&&n<50);G.used.push(w);
   G.word=w;G.ph='intro';G.peek=false;G.key=nk();G.run=false;G.win='';G.msg='';G.turnTeam=null;G.strokes={};G.clr=0;G.wrong=[];G.dr=null;
-  var names=S.roster.map(function(p){return p.n});
+  var names=S.roster.map(function(p){return p.n}),onPh=names.filter(phoneOf);if(onPh.length)names=onPh;
   if(names.length){var fresh=names.filter(function(x){return G.drawn.indexOf(x)<0});if(!fresh.length){G.drawn=[];fresh=names}
     G.dr=rnd(fresh);G.drawn.push(G.dr);spin(names,G.dr,null,'Next drawer')}
 }
