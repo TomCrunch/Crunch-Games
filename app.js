@@ -1,5 +1,5 @@
 {
-var VER='11';
+var VER='12';
 var $=function(s){return document.querySelector(s)};
 var app=$('#app'),ov=$('#ov');
 var hb=document.createElement('button');hb.className='btn sm alt hb';hb.setAttribute('data-a','home');hb.textContent='← All games';hb.hidden=true;$('header .logo').insertAdjacentElement('afterend',hb);
@@ -17,7 +17,7 @@ sketch:'<svg viewBox="0 0 64 64"><path d="M6 56c10-6 14 2 24-4s10-10 20-8" fill=
 duel:'<svg viewBox="0 0 64 64"><rect x="2" y="20" width="18" height="18" rx="3" fill="var(--c1)"/><rect x="23" y="20" width="18" height="18" rx="3" fill="var(--c2)"/><rect x="44" y="20" width="18" height="18" rx="3" fill="#ffffff33"/><rect x="2" y="42" width="18" height="18" rx="3" fill="var(--c1)"/><rect x="23" y="42" width="18" height="18" rx="3" fill="var(--c1)"/><rect x="44" y="42" width="18" height="18" rx="3" fill="var(--c1)"/></svg>',
 clue:'<svg viewBox="0 0 64 64"><path d="M6 10h52v34H26l-12 12V44H6z" fill="var(--c3)"/><circle cx="32" cy="27" r="11" fill="none" stroke="#0b1d12" stroke-width="4"/><path d="M24 35l16-16" stroke="#0b1d12" stroke-width="4"/></svg>'};
 var GAMES=[
-{k:'trivia',t:'Trivia Night',d:'Ten questions. The team with the most right answers: 2 points each.',m:'Play on phones'},
+{k:'trivia',t:'Trivia Night',d:'Ten questions, everyone for themselves. Most right answers: 2 points. Second place: 1 point.',m:'Play on phones'},
 {k:'sketch',t:'Sketch Race',d:'Take turns drawing while everyone guesses on their phones. Right guess +1; fast drawers earn up to +2.',m:'Play on phones'},
 {k:'duel',t:'Word Duel',d:'Teams take turns guessing one five-letter word on their phones. The team that solves it: 1 point each.',m:'Play on phones'},
 {k:'clue',t:'Clue Rush',d:'Describe the word without the banned ones. Teammates type guesses; the other team buzzes. Most words: 1 point each.',m:'Play on phones'}];
@@ -60,7 +60,7 @@ function render(auto){
   if(fa&&app.contains(fa))fk=fa.id||((fa.getAttribute('data-a')||'')+'|'+(fa.getAttribute('data-v')||''));
   var V={home:vHome,players:vPlayers,trivia:vTrivia,tres:vResults,sketch:vSketch,duel:vDuel,clue:vClue};
   app.innerHTML=(V[screen]||vHome)();
-  $('#score').innerHTML=screen==='home'||screen==='sketch'||screen==='players'?'':vScore();
+  $('#score').innerHTML=screen==='home'||screen==='sketch'||screen==='players'||screen==='trivia'||screen==='tres'?'':vScore();
   hb.hidden=screen==='home';
   if(screen==='sketch')drawTV();
   var el=null;
@@ -138,29 +138,48 @@ function prize(name){
     $('#ovok').focus()});
 }
 
-/* ---------- trivia ---------- */
-function trAsk(){G.ph='ask';G.ans={};G.pick=null;G.key=nk();G.turnTeam=G.phone?null:G.turn;if(G.phone){G.left=20;G.run=true;G.end=trReveal}}
+/* ---------- trivia (everyone for themselves) ---------- */
+/* pick n questions, skipping ones this TV has already asked until the list runs out */
+function pickQs(list,n,tag){
+  var k='crunch-games-seen-'+tag,seen=[];try{seen=JSON.parse(localStorage.getItem(k)||'[]')}catch(e){}
+  var out=shuffle(list.filter(function(r){return seen.indexOf(r[0])<0})).slice(0,n);
+  if(out.length<n){seen=[];out=out.concat(shuffle(list.filter(function(r){return out.indexOf(r)<0})).slice(0,n-out.length))}
+  seen=seen.concat(out.map(function(r){return r[0]}));try{localStorage.setItem(k,JSON.stringify(seen))}catch(e){}
+  return out;
+}
+function trAsk(){G.ph='ask';G.ans={};G.key=nk();G.turnTeam=null;G.left=20;G.run=true;G.end=trReveal}
 function trReveal(){
   if(G.ph!=='ask')return;G.run=false;var c=G.qs[G.i].c;G.right=[];
-  Object.keys(G.ans).forEach(function(n){if(G.ans[n]===c){G.right.push(n);var t=teamOf(n);if(t!=null&&t<S.teamCount)G.cor[t]++}});
+  Object.keys(G.ans).forEach(function(n){if(G.ans[n]===c){G.right.push(n);G.pc[n]=(G.pc[n]||0)+1}});
   G.ph='reveal';render(true);
 }
-function trNext(){G.i++;G.turn=(G.turn+1)%S.teamCount;if(G.i>=G.qs.length){S.turn=G.turn;G.turnTeam=null;var mx=Math.max.apply(null,G.cor.slice(0,S.teamCount));G.won=[];if(mx>0)for(var t=0;t<S.teamCount;t++)if(G.cor[t]===mx)G.won.push(t);go('tres');G.won.forEach(function(t){award(t,2)});return}trAsk();render(true)}
+function trBoard(){
+  var names={};S.roster.forEach(function(p){names[p.n]=1});phones.forEach(function(p){if(p.name)names[p.name]=1});Object.keys(G.pc).forEach(function(n){names[n]=1});
+  return Object.keys(names).map(function(n){return{n:n,c:G.pc[n]||0}}).sort(function(a,b){return b.c-a.c||(a.n<b.n?-1:1)});
+}
+function trNext(){
+  G.i++;if(G.i<G.qs.length){trAsk();render(true);return}
+  var sc=[];trBoard().forEach(function(r){if(r.c>0&&sc.indexOf(r.c)<0)sc.push(r.c)});
+  G.won=sc[0]?trBoard().filter(function(r){return r.c===sc[0]}).map(function(r){return r.n}):[];
+  G.sec=sc[1]?trBoard().filter(function(r){return r.c===sc[1]}).map(function(r){return r.n}):[];
+  go('tres');G.won.forEach(function(n){awardP(n,2)});G.sec.forEach(function(n){awardP(n,1)});
+}
 function vTrivia(){
   var q=G.qs[G.i],rev=G.ph==='reveal';
-  var head=G.phone?'<span class="tag plain">Everyone answer on your phone</span>':'<span class="tag" style="--tc:'+tc(G.turn)+'">Team '+tn(G.turn)+'’s turn</span>';
-  var opts=q.o.map(function(t,j){var cl='opt';if(rev)cl+=j===q.c?' ok':(j===G.pick?' bad':' no');var inner='<b>'+'ABCD'[j]+'</b><span>'+esc(t)+'</span>';
-    return (G.phone||rev)?'<div class="'+cl+'">'+inner+'</div>':'<button class="'+cl+'" data-a="tans" data-v="'+j+'"'+(j===0?' data-auto':'')+'>'+inner+'</button>'}).join('');
-  var foot='';
-  if(!rev&&G.phone){var names=Object.keys(G.ans);foot='<p class="dim">Locked in: '+names.length+' of '+phones.size+(names.length?' · '+names.map(esc).join(', '):'')+'</p><button class="btn alt" data-a="treveal" data-auto>Reveal now</button>'}
-  if(rev){var m=G.phone?(G.right.length?'Got it: '+G.right.map(esc).join(', '):'Nobody got that one.'):esc(G.msg);foot='<p class="msg">'+m+'</p><button class="btn" data-a="tnext" data-auto>'+(G.i===G.qs.length-1?'See final scores':'Next question')+'</button>'}
-  var tally='<span class="tag plain">Correct: '+teamsArr().map(function(t){return t.name+' '+G.cor[t.i]}).join(' · ')+'</span>';
-  return '<div class="top"><span class="tag plain">Question '+(G.i+1)+' of '+G.qs.length+'</span>'+tally+head+'<span class="timer" id="timer">'+(G.run?G.left:'')+'</span></div><h1 class="q">'+esc(q.q)+'</h1><div class="opts">'+opts+'</div>'+foot;
+  var opts=q.o.map(function(t,j){var cl='opt';if(rev)cl+=j===q.c?' ok':' no';return '<div class="'+cl+'"><b>'+'ABCD'[j]+'</b><span>'+esc(t)+'</span></div>'}).join('');
+  var foot;
+  if(!rev){var names=Object.keys(G.ans);foot='<p class="dim">Locked in: '+names.length+' of '+phones.size+(names.length?' · '+names.map(esc).join(', '):'')+'</p><button class="btn alt" data-a="treveal" data-auto>Reveal now</button>'}
+  else foot='<p class="msg">'+(G.right.length?'Got it: '+G.right.map(esc).join(', '):'Nobody got that one.')+'</p><button class="btn" data-a="tnext" data-auto>'+(G.i===G.qs.length-1?'See final scores':'Next question')+'</button>';
+  var lead=trBoard().filter(function(r){return r.c>0}).slice(0,5);
+  var tally='<span class="tag plain">'+(lead.length?'Leaders: '+lead.map(function(r){return esc(r.n)+' '+r.c}).join(' · '):'Everyone answer on your phone')+'</span>';
+  return '<div class="top"><span class="tag plain">Question '+(G.i+1)+' of '+G.qs.length+'</span>'+tally+'<span class="timer" id="timer">'+(G.run?G.left:'')+'</span></div><h1 class="q">'+esc(q.q)+'</h1><div class="opts">'+opts+'</div>'+foot;
 }
 function vResults(){
-  var tm=teamsArr().sort(function(a,b){return G.cor[b.i]-G.cor[a.i]}),w=G.won||[];
-  var h=!w.length?'Nobody scored this time':w.length>1?'It’s a tie! 2 points to everyone on '+w.map(function(t){return 'Team '+tn(t)}).join(' and '):'Team '+tn(w[0])+' wins Trivia Night! 2 points each';
-  return '<h1>'+h+'</h1><p class="dim">Everyone on the team with the most correct answers gets 2 points.</p><div class="tcols">'+tm.map(function(t){return '<div class="tcol" style="--tc:'+t.col+'"><h3>Team '+t.name+'</h3><div class="timer">'+G.cor[t.i]+'</div><span class="dim">correct</span></div>'}).join('')+'</div><div class="row"><button class="btn" data-a="start" data-v="trivia" data-auto>Play again</button><button class="btn alt" data-a="home">All games</button></div>';
+  var w=G.won||[],sc=G.sec||[],and=function(a){return a.length<2?a[0]:a.slice(0,-1).join(', ')+' and '+a[a.length-1]};
+  var h=!w.length?'Nobody scored this time':w.length>1?esc(and(w))+' tie for first!':esc(w[0])+' wins Trivia Night!';
+  var rows=trBoard().slice(0,12).map(function(r,i){var pts=w.indexOf(r.n)>=0?2:sc.indexOf(r.n)>=0?1:0;
+    return '<div class="lbt'+(pts===2?' lead':'')+'" style="--tc:'+(pts===2?'var(--c2)':pts?'var(--c1)':'var(--dim)')+'"><span class="lbn">'+(i+1)+'</span><div><b>'+esc(r.n)+'</b><small>'+r.c+' correct</small></div><span class="lbs">'+(pts?'+'+pts:'')+'</span></div>'}).join('');
+  return '<h1>'+h+'</h1><p class="dim">Most right answers: +2 points (ties included). Second place: +1 point.</p><div class="lb"><div class="lbr">'+rows+'</div></div><div class="row"><button class="btn" data-a="start" data-v="trivia" data-auto>Play again</button><button class="btn alt" data-a="home">All games</button></div>';
 }
 
 /* ---------- sketch race (no teams) ---------- */
@@ -260,8 +279,8 @@ function vClue(){
 /* ---------- actions ---------- */
 function startGame(k){
   if(S.teamCount<2)S.teamCount=2;
-  S.scores=[0,0,0,0];S.turn=0;if(k!=='sketch'){shuffleTeams();if(S.roster.length>=2)announceTeams()}
-  if(k==='trivia'){G={k:k,i:0,cor:[0,0,0,0],turn:S.turn%S.teamCount,phone:true,qs:shuffle(shuffle(XTRIVIA).slice(0,5).concat(shuffle(TRIVIA).slice(0,5))).map(function(r){var o=shuffle(r.slice(1));return{q:r[0],o:o,c:o.indexOf(r[1])}})};trAsk();go('trivia')}
+  S.scores=[0,0,0,0];S.turn=0;if(k!=='sketch'&&k!=='trivia'){shuffleTeams();if(S.roster.length>=2)announceTeams()}
+  if(k==='trivia'){G={k:k,i:0,pc:{},qs:shuffle(pickQs(XTRIVIA,5,'x').concat(pickQs(TRIVIA,5,'g'))).map(function(r){var o=shuffle(r.slice(1));return{q:r[0],o:o,c:o.indexOf(r[1])}})};trAsk();go('trivia')}
   if(k==='sketch'){G={k:k,used:[],drawn:[]};skRound();go('sketch')}
   if(k==='duel'){G={k:k,word:rnd(DUEL),rows:[],cur:'',turn:S.turn%S.teamCount,done:false,msg:'',key:nk(),left:60,run:true,end:duelTimeout};G.turnTeam=G.turn;go('duel')}
   if(k==='clue'){G={k:k,deck:shuffle(XCLUE).concat(shuffle(CLUE)),ci:0,order:0,cg:[0,0,0,0]};clRound();go('clue')}
@@ -364,7 +383,7 @@ function handleAct(name,a){
   var t=a.t,v=a.v,ok=G&&a.k===G.key;
   if(t==='join'){var had=S.roster.length;addName(v);return S.roster.length!==had||true}
   if(!ok||!name)return false;
-  if(t==='ans'&&G.k==='trivia'&&G.phone&&G.ph==='ask'&&!(name in G.ans)&&v>=0&&v<4){G.ans[name]=v|0;if(Object.keys(G.ans).length>=phones.size){trReveal();return false}return true}
+  if(t==='ans'&&G.k==='trivia'&&G.ph==='ask'&&!(name in G.ans)&&v>=0&&v<4){G.ans[name]=v|0;if(Object.keys(G.ans).length>=phones.size){trReveal();return false}return true}
   if(t==='guess'&&G.k==='duel'&&!G.done&&typeof v==='string'){var tm=teamOf(name);if(tm==null||tm===G.turn){duelSubmit(v,G.turn);return false}}
   if(t==='sguess'&&G.k==='sketch')return skGuess(name,v);
   if(t==='cguess'&&G.k==='clue')return clGuess(name,v);
@@ -381,7 +400,7 @@ function handleDraw(name,d){
 }
 function stForPhones(){
   var st={v:VER,m:screen,key:G&&G.key||'',tn:S.teamCount,left:G&&G.run?G.left:null,roster:S.roster.slice(0,40).map(function(p){return[p.n,p.t==null?-1:p.t]})};
-  if(G&&screen==='trivia'){var q=G.qs[G.i];st.tr={ph:G.ph,q:q.q,o:q.o,c:G.ph==='reveal'?q.c:-1,ph2:G.phone?1:0}}
+  if(G&&screen==='trivia'){var q=G.qs[G.i];st.tr={ph:G.ph,q:q.q,o:q.o,c:G.ph==='reveal'?q.c:-1,ph2:1}}
   if(G&&screen==='sketch')st.sk={ph:G.ph,dr:G.dr||'',w:G.word,win:G.win||''};
   if(G&&screen==='duel')st.du={t:G.turn,d:G.done?1:0,n:G.rows.length};
   if(G&&screen==='clue'){var c=G.deck[G.ci];st.cl={ph:G.ph,gv:G.giver||'',w:c[0],b:c.slice(1),t:G.team}}
