@@ -1,5 +1,5 @@
 {
-var VER='10';
+var VER='11';
 var $=function(s){return document.querySelector(s)};
 var app=$('#app'),ov=$('#ov');
 var hb=document.createElement('button');hb.className='btn sm alt hb';hb.setAttribute('data-a','home');hb.textContent='← All games';hb.hidden=true;$('header .logo').insertAdjacentElement('afterend',hb);
@@ -17,10 +17,10 @@ sketch:'<svg viewBox="0 0 64 64"><path d="M6 56c10-6 14 2 24-4s10-10 20-8" fill=
 duel:'<svg viewBox="0 0 64 64"><rect x="2" y="20" width="18" height="18" rx="3" fill="var(--c1)"/><rect x="23" y="20" width="18" height="18" rx="3" fill="var(--c2)"/><rect x="44" y="20" width="18" height="18" rx="3" fill="#ffffff33"/><rect x="2" y="42" width="18" height="18" rx="3" fill="var(--c1)"/><rect x="23" y="42" width="18" height="18" rx="3" fill="var(--c1)"/><rect x="44" y="42" width="18" height="18" rx="3" fill="var(--c1)"/></svg>',
 clue:'<svg viewBox="0 0 64 64"><path d="M6 10h52v34H26l-12 12V44H6z" fill="var(--c3)"/><circle cx="32" cy="27" r="11" fill="none" stroke="#0b1d12" stroke-width="4"/><path d="M24 35l16-16" stroke="#0b1d12" stroke-width="4"/></svg>'};
 var GAMES=[
-{k:'trivia',t:'Trivia Night',d:'Ten questions. The team with the most right answers: 2 points each.',m:'Remote or phones'},
-{k:'sketch',t:'Sketch Race',d:'Take turns drawing while everyone guesses on their phones. Right guess +1; fast drawers earn up to +2.',m:'Best with phones'},
-{k:'duel',t:'Word Duel',d:'Teams take turns guessing one five-letter word. The team that solves it: 1 point each.',m:'Remote or phones'},
-{k:'clue',t:'Clue Rush',d:'Describe the word without the banned ones. Teammates type guesses; the other team buzzes. Most words: 1 point each.',m:'Best with phones'}];
+{k:'trivia',t:'Trivia Night',d:'Ten questions. The team with the most right answers: 2 points each.',m:'Play on phones'},
+{k:'sketch',t:'Sketch Race',d:'Take turns drawing while everyone guesses on their phones. Right guess +1; fast drawers earn up to +2.',m:'Play on phones'},
+{k:'duel',t:'Word Duel',d:'Teams take turns guessing one five-letter word on their phones. The team that solves it: 1 point each.',m:'Play on phones'},
+{k:'clue',t:'Clue Rush',d:'Describe the word without the banned ones. Teammates type guesses; the other team buzzes. Most words: 1 point each.',m:'Play on phones'}];
 
 var S={roster:[],teamCount:2,scores:[0,0,0,0],turn:0,pts:{},prized:[]};
 try{var sv=JSON.parse(localStorage.getItem('crunch-games')||'{}');if(sv&&sv.roster)S.roster=sv.roster;if(sv&&sv.teamCount)S.teamCount=sv.teamCount;if(sv&&sv.pts)S.pts=sv.pts;if(sv&&sv.prized)S.prized=sv.prized}catch(e){}
@@ -83,7 +83,7 @@ function fit(){
 var fitT;addEventListener('resize',function(){clearTimeout(fitT);fitT=setTimeout(function(){if(!isPhone)render()},200)});
 function vScore(){var on=G&&G.turnTeam!=null?G.turnTeam:-1;return teamsArr().map(function(t){return '<div class="pod'+(t.i===on?' on':'')+'" style="--tc:'+t.col+'"><span>'+t.name+'</span><b>'+(S.scores[t.i]||0)+'</b></div>'}).join('')}
 function vHome(){
-  return '<div class="hero"><div class="marquee"><h1>Holiday game night, on the big screen</h1><p>New random teams every game. First to '+PRIZE+' points wins a prize! Use the remote’s arrows and OK, or join on your phone.</p></div>'+qrBox()+'</div>'+
+  return '<div class="hero"><div class="marquee"><h1>Holiday game night, on the big screen</h1><p>New random teams every game. First to '+PRIZE+' points wins a prize! Everyone joins on their phone — scan the code. Use the remote to pick a game.</p></div>'+qrBox()+'</div>'+
   '<div class="cards">'+GAMES.map(function(g,i){return '<button class="card" data-a="start" data-v="'+g.k+'"'+(i===0?' data-auto':'')+'>'+ICON[g.k]+'<span class="ct">'+g.t+'</span><span class="cd">'+g.d+'</span><span class="cm">'+g.m+'</span></button>'}).join('')+'</div>'+
   '<div class="row"><button class="btn" data-a="go" data-v="players">Players &amp; teams ('+S.roster.length+')</button><button class="btn alt" data-a="phone">Use this device as a phone controller</button></div>'+vBoard();
 }
@@ -140,11 +140,6 @@ function prize(name){
 
 /* ---------- trivia ---------- */
 function trAsk(){G.ph='ask';G.ans={};G.pick=null;G.key=nk();G.turnTeam=G.phone?null:G.turn;if(G.phone){G.left=20;G.run=true;G.end=trReveal}}
-function trAnswer(j){
-  if(G.ph!=='ask'||G.phone)return;var q=G.qs[G.i];G.pick=j;
-  if(j===q.c){G.cor[G.turn]++;G.msg='Correct! Team '+tn(G.turn)+' has '+G.cor[G.turn]+' right'}else G.msg='Not quite. It’s '+q.o[q.c]+'.';
-  G.ph='reveal';render(true);
-}
 function trReveal(){
   if(G.ph!=='ask')return;G.run=false;var c=G.qs[G.i].c;G.right=[];
   Object.keys(G.ans).forEach(function(n){if(G.ans[n]===c){G.right.push(n);var t=teamOf(n);if(t!=null&&t<S.teamCount)G.cor[t]++}});
@@ -191,17 +186,15 @@ function skGuess(name,g){
   G.wrong.push({n:name,g:g});if(G.wrong.length>5)G.wrong.shift();return true;
 }
 function vSketch(){
-  var d=G.dr,ph=d&&phoneOf(d),who=d?esc(d):'Someone';
+  var d=G.dr,who=d?esc(d):'Someone';
   var rules='<p class="dim">Right guess: +1 · Drawer: +2 if guessed in under 30s, +1 under 45s · Nobody gets it in 60s: drawer −1</p>';
-  if(G.ph==='intro')return '<h1>'+who+' is drawing!</h1>'+rules+
-    (ph?'<p>The word is on '+who+'’s phone. Everyone else: get ready to guess on your phones.</p>':'<p>'+who+' only: press Peek (everyone else look away), then draw on paper.</p><div class="row"><span class="peek">'+(G.peek?esc(G.word):'• • • •')+'</span><button class="btn alt" data-a="speek">'+(G.peek?'Hide word':'Peek at word')+'</button></div>')+
+  if(G.ph==='intro')return '<h1>'+who+' is drawing!</h1>'+rules+'<p>The word is on '+who+'’s phone. Everyone else: get ready to type your guesses on your phones.</p>'+
     '<div class="row"><button class="btn" data-a="sstart" data-auto>Start 60-second round</button></div>';
-  var box=ph?'<div class="cvbox"><canvas id="cv"></canvas></div>':'<div class="cvbox"><span class="paper">'+who+' draws on paper</span></div>';
+  var box='<div class="cvbox"><canvas id="cv"></canvas></div>';
   var side;
   if(G.ph==='play'){var b=skBonus();
     side='<div class="top"><span class="timer" id="timer">'+G.left+'</span><span class="tag plain">'+who+' earns +'+b+' if guessed now</span></div>'+
       '<p class="wr">'+(G.wrong.length?G.wrong.map(function(x){return '<s>'+esc(x.g)+'</s>'}).join(' '):'<span class="dim">Wrong guesses show up here</span>')+'</p>'+
-      '<p class="dim">Guessed it out loud? Pick who:</p><div class="row">'+S.roster.filter(function(p){return p.n!==d}).map(function(p){return '<button class="btn sm alt" data-a="swin" data-v="'+esc(p.n)+'">'+esc(p.n)+'</button>'}).join('')+'</div>'+
       '<div class="row"><button class="btn sm alt" data-a="spass">End round</button></div>';
   }else side='<h1>'+esc(G.msg)+'</h1><p class="msg">The word was <b>'+esc(G.word)+'</b></p><div class="row"><button class="btn" data-a="snext" data-auto>Next drawer</button><button class="btn alt" data-a="home">All games</button></div>';
   return '<div class="split">'+box+'<div>'+side+'</div></div>';
@@ -218,7 +211,6 @@ function drawTV(){
 
 /* ---------- word duel ---------- */
 function judge(g,w){var r=[0,0,0,0,0],cnt={},i;for(i=0;i<5;i++){if(g[i]===w[i])r[i]=2;else cnt[w[i]]=(cnt[w[i]]||0)+1}for(i=0;i<5;i++){if(r[i]!==2&&cnt[g[i]]>0){r[i]=1;cnt[g[i]]--}}return r}
-function duelKey(v){if(G.done)return;if(v==='del')G.cur=G.cur.slice(0,-1);else if(v==='enter'){duelSubmit(G.cur,G.turn);return}else if(G.cur.length<5)G.cur+=v;G.msg='';render()}
 function duelTimeout(){
   if(G.done)return;var was=G.turn;G.turn=(G.turn+1)%S.teamCount;G.turnTeam=G.turn;G.cur='';
   G.msg='Time’s up for Team '+tn(was)+'!';G.left=60;G.run=true;render(true);
@@ -237,12 +229,10 @@ function vDuel(){
     else if(i===G.rows.length&&!G.done){for(j=0;j<5;j++)h+='<span class="tile">'+(G.cur[j]||'')+'</span>';rows+='<div class="wrow" style="--tc:'+tc(G.turn)+'"><i></i>'+h+'</div>'}
     else{for(j=0;j<5;j++)h+='<span class="tile"></span>';rows+='<div class="wrow"><i></i>'+h+'</div>'}}
   var st={};G.rows.forEach(function(r){for(var j=0;j<5;j++){var c=r.w[j];st[c]=Math.max(st[c]==null?-1:st[c],r.r[j])}});
-  var kb=['qwertyuiop','asdfghjkl','zxcvbnm'].map(function(line,li){var keys=line.split('').map(function(c){return '<button class="key'+(st[c]!=null?' k'+st[c]:'')+'" data-a="key" data-v="'+c+'"'+(c==='a'?' data-auto':'')+'>'+c+'</button>'}).join('');
-    if(li===2)keys='<button class="key wide" data-a="key" data-v="del">Del</button>'+keys+'<button class="key wide" data-a="key" data-v="enter">Enter</button>';return '<div class="kr">'+keys+'</div>'}).join('');
   var head=G.done?'<p class="msg">'+esc(G.msg)+'</p><div class="row"><button class="btn" data-a="dnext" data-auto>Next word</button><button class="btn alt" data-a="home">All games</button></div>':
-    '<p><span class="tag" style="--tc:'+tc(G.turn)+'">Team '+tn(G.turn)+'’s guess</span> <span class="timer" id="timer" style="font-size:1.6em;vertical-align:middle;margin:0 .3em">'+G.left+'</span> <span class="dim">'+(G.msg?esc(G.msg):'Use the keys below, a keyboard, or a phone on that team.')+'</span></p>';
+    '<p><span class="tag" style="--tc:'+tc(G.turn)+'">Team '+tn(G.turn)+'’s guess</span> <span class="timer" id="timer" style="font-size:1.6em;vertical-align:middle;margin:0 .3em">'+G.left+'</span> <span class="dim">'+(G.msg?esc(G.msg):'Team '+tn(G.turn)+': type your guess on your phones.')+'</span></p>';
   var key='<div class="legend"><span><i class="tile t2">a</i>Right letter, right spot</span><span><i class="tile t1">a</i>In the word, wrong spot</span><span><i class="tile t0">a</i>Not in the word</span></div>';
-  return '<h1>Word Duel</h1>'+head+'<div class="duel"><div class="board">'+rows+'</div><div>'+(G.done?'':'<div class="kb">'+kb+'</div>')+key+'</div></div>';
+  return '<h1>Word Duel</h1>'+head+'<div class="duel"><div class="board">'+rows+'</div><div>'+key+'</div></div>';
 }
 
 /* ---------- clue rush ---------- */
@@ -255,26 +245,23 @@ function clGuess(name,g){
   G.cw.push(g);if(G.cw.length>4)G.cw.shift();return true;
 }
 function vClue(){
-  var who=G.giver?esc(G.giver):'Someone on Team '+tn(G.team),ph=G.giver&&phoneOf(G.giver);
+  var who=G.giver?esc(G.giver):'Someone on Team '+tn(G.team);
   if(G.ph==='intro')return '<h1>'+who+' gives clues for Team '+tn(G.team)+'</h1>'+
-    (ph?'<p>'+who+': your card is on your phone — describe the word without saying any banned words.</p><p>Team '+tn(G.team)+': type your guesses on your phones.</p><p>Everyone else: your phones show the banned words. Hit <b>Buzz</b> if '+who+' says one.</p>'
-      :'<p>Team '+tn(G.team)+': sit where you can’t see the TV. Everyone else watches the card and calls out banned words.</p>')+
+    '<p>'+who+': your card is on your phone — describe the word without saying any banned words.</p><p>Team '+tn(G.team)+': type your guesses on your phones.</p><p>Everyone else: your phones show the banned words. Hit <b>Buzz</b> if '+who+' says one.</p>'+
     '<div class="row"><button class="btn" data-a="cstart" data-auto>Start 60-second round</button></div>';
   if(G.ph==='end')return '<h1>Team '+tn(G.team)+' got '+G.got+'!</h1><div class="row"><button class="btn" data-a="cnext" data-auto>'+(G.order+1<S.teamCount?'Next team':'See who won')+'</button></div>';
   if(G.ph==='final'){var w=G.won,tm=teamsArr().sort(function(a,b){return G.cg[b.i]-G.cg[a.i]});
     return '<h1>'+(!w.length?'Nobody scored this time':w.length>1?'It’s a tie! 1 point to everyone on '+w.map(function(t){return 'Team '+tn(t)}).join(' and '):'Team '+tn(w[0])+' wins Clue Rush! 1 point each')+'</h1><div class="tcols">'+tm.map(function(t){return '<div class="tcol" style="--tc:'+t.col+'"><h3>Team '+t.name+'</h3><div class="timer">'+G.cg[t.i]+'</div><span class="dim">words</span></div>'}).join('')+'</div><div class="row"><button class="btn" data-a="start" data-v="clue" data-auto>Play again</button><button class="btn alt" data-a="home">All games</button></div>'}
-  if(ph)return '<div class="top"><h1 style="margin:0">'+who+' is giving clues to Team '+tn(G.team)+'</h1><span class="timer" id="timer">'+G.left+'</span></div>'+
+  return '<div class="top"><h1 style="margin:0">'+who+' is giving clues to Team '+tn(G.team)+'</h1><span class="timer" id="timer">'+G.left+'</span></div>'+
     '<p class="msg">'+G.got+' so far'+(G.msg?' · '+esc(G.msg):'')+'</p><p class="wr">'+(G.cw.length?G.cw.map(function(x){return '<s>'+esc(x)+'</s>'}).join(' '):'<span class="dim">Team '+tn(G.team)+': type your guesses on your phones</span>')+'</p>'+
     '<div class="row"><button class="btn alt" data-a="cskip">Skip card</button><button class="btn" data-a="cbuzz">Banned word! (buzz)</button></div>';
-  var c=G.deck[G.ci];
-  return '<div class="split"><div class="ccard" style="--tc:'+tc(G.team)+'"><h2>'+esc(c[0])+'</h2><small>Don’t say</small><ul>'+c.slice(1).map(function(b){return '<li>'+esc(b)+'</li>'}).join('')+'</ul></div><div><div class="timer" id="timer">'+G.left+'</div><p class="msg">'+G.got+' so far</p><div class="row"><button class="btn" data-a="cgot" data-auto>Got it! +1</button><button class="btn alt" data-a="cskip">Skip</button><button class="btn alt" data-a="cbuzz">Banned word!</button></div></div></div>';
 }
 
 /* ---------- actions ---------- */
 function startGame(k){
   if(S.teamCount<2)S.teamCount=2;
   S.scores=[0,0,0,0];S.turn=0;if(k!=='sketch'){shuffleTeams();if(S.roster.length>=2)announceTeams()}
-  if(k==='trivia'){G={k:k,i:0,cor:[0,0,0,0],turn:S.turn%S.teamCount,phone:phones.size>0,qs:shuffle(shuffle(XTRIVIA).slice(0,5).concat(shuffle(TRIVIA).slice(0,5))).map(function(r){var o=shuffle(r.slice(1));return{q:r[0],o:o,c:o.indexOf(r[1])}})};trAsk();go('trivia')}
+  if(k==='trivia'){G={k:k,i:0,cor:[0,0,0,0],turn:S.turn%S.teamCount,phone:true,qs:shuffle(shuffle(XTRIVIA).slice(0,5).concat(shuffle(TRIVIA).slice(0,5))).map(function(r){var o=shuffle(r.slice(1));return{q:r[0],o:o,c:o.indexOf(r[1])}})};trAsk();go('trivia')}
   if(k==='sketch'){G={k:k,used:[],drawn:[]};skRound();go('sketch')}
   if(k==='duel'){G={k:k,word:rnd(DUEL),rows:[],cur:'',turn:S.turn%S.teamCount,done:false,msg:'',key:nk(),left:60,run:true,end:duelTimeout};G.turnTeam=G.turn;go('duel')}
   if(k==='clue'){G={k:k,deck:shuffle(XCLUE).concat(shuffle(CLUE)),ci:0,order:0,cg:[0,0,0,0]};clRound();go('clue')}
@@ -295,18 +282,14 @@ function act(a,v){
   case 'rndt':var t=Math.random()*S.teamCount|0;spin(teamsArr().map(function(x){return 'Team '+x.name}),'Team '+tn(t),t,'Random team');break;
   case 'rscore':S.scores=[0,0,0,0];S.pts={};S.prized=[];save();render();break;
   case 'ovclose':closeOv();break;
-  case 'tans':trAnswer(+v);break;
   case 'treveal':trReveal();break;
   case 'tnext':trNext();break;
-  case 'speek':G.peek=!G.peek;render();break;
   case 'sstart':G.ph='play';G.left=60;G.run=true;G.end=skTimeout;render(true);break;
   case 'swin':skWin(v);break;
   case 'spass':if(G.ph==='play'){G.run=false;G.ph='end';G.msg='Round ended — no points';render(true)}break;
   case 'snext':skRound();render(true);break;
-  case 'key':duelKey(v);break;
   case 'dnext':startGame('duel');break;
   case 'cstart':G.ph='play';G.left=60;G.run=true;G.end=function(){G.ph='end';render(true)};render(true);break;
-  case 'cgot':if(G.ph==='play'){G.got++;G.cg[G.team]++;S.scores[G.team]++;clNext();render()}break;
   case 'cskip':if(G.ph==='play'){G.msg='Card skipped';G.cw=[];clNext();render()}break;
   case 'cbuzz':if(G.ph==='play'){G.msg='Banned word! Card thrown out';G.cw=[];clNext();render()}break;
   case 'cnext':G.order++;if(G.order>=S.teamCount){var mx=Math.max.apply(null,G.cg.slice(0,S.teamCount));G.won=[];if(mx>0)for(var i=0;i<S.teamCount;i++)if(G.cg[i]===mx)G.won.push(i);G.ph='final';G.turnTeam=null;S.scores=[0,0,0,0];render(true);G.won.forEach(function(t){award(t,1)})}else{clNext();clRound();render(true)}break;
@@ -336,11 +319,6 @@ document.addEventListener('keydown',function(e){
     e.preventDefault();if(!ov.hidden){closeOv();return}if(isPhone)return;if(screen!=='home'){G=null;go('home')}return}
   var dir={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[k];
   if(dir){if(inInput&&dir[0]&&tgt.value)return;e.preventDefault();move(dir[0],dir[1]);return}
-  if(!isPhone&&screen==='duel'&&G&&!G.done&&!inInput&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
-    if(/^[a-z]$/i.test(k)){e.preventDefault();duelKey(k.toLowerCase());var en=app.querySelector('[data-v=enter]');if(en)en.focus()}
-    else if(k==='Backspace'){e.preventDefault();duelKey('del')}
-    else if(k==='Enter'&&!(tgt&&tgt.tagName==='BUTTON')){e.preventDefault();duelKey('enter')}
-  }
 });
 
 /* ---------- timer ---------- */
