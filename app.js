@@ -1,5 +1,6 @@
 {
-var VER='12';
+var VER='13';
+document.head.insertAdjacentHTML('beforeend','<style>@media(min-width:900px){.cards{grid-template-columns:repeat(5,minmax(0,1fr))}}</style>');
 var $=function(s){return document.querySelector(s)};
 var app=$('#app'),ov=$('#ov');
 var hb=document.createElement('button');hb.className='btn sm alt hb';hb.setAttribute('data-a','home');hb.textContent='← All games';hb.hidden=true;$('header .logo').insertAdjacentElement('afterend',hb);
@@ -15,12 +16,14 @@ var ICON={
 trivia:'<svg viewBox="0 0 64 64"><circle cx="32" cy="30" r="24" fill="var(--c0)"/><path d="M20 50l-4 10 14-7z" fill="var(--c0)"/><text x="32" y="43" text-anchor="middle" font-family="Lilita One,sans-serif" font-size="34" fill="#fff">?</text></svg>',
 sketch:'<svg viewBox="0 0 64 64"><path d="M6 56c10-6 14 2 24-4s10-10 20-8" fill="none" stroke="var(--c1)" stroke-width="4" stroke-linecap="round"/><path d="M18 44l4-12 26-26 8 8-26 26z" fill="var(--c2)"/><path d="M18 44l4-12 8 8z" fill="#f4d9b0"/><path d="M48 6l8 8 3-3-8-8z" fill="var(--c0)"/></svg>',
 duel:'<svg viewBox="0 0 64 64"><rect x="2" y="20" width="18" height="18" rx="3" fill="var(--c1)"/><rect x="23" y="20" width="18" height="18" rx="3" fill="var(--c2)"/><rect x="44" y="20" width="18" height="18" rx="3" fill="#ffffff33"/><rect x="2" y="42" width="18" height="18" rx="3" fill="var(--c1)"/><rect x="23" y="42" width="18" height="18" rx="3" fill="var(--c1)"/><rect x="44" y="42" width="18" height="18" rx="3" fill="var(--c1)"/></svg>',
+name:'<svg viewBox="0 0 64 64"><rect x="4" y="12" width="56" height="42" rx="6" fill="var(--c0)"/><rect x="9" y="28" width="46" height="21" rx="2" fill="#fff8ef"/><rect x="14" y="17" width="36" height="6" rx="3" fill="#fff"/><path d="M16 42c4-8 7-8 9 0s5 8 8-1 6-8 8 0 4 4 7 1" fill="none" stroke="#10200f" stroke-width="3" stroke-linecap="round"/></svg>',
 clue:'<svg viewBox="0 0 64 64"><path d="M6 10h52v34H26l-12 12V44H6z" fill="var(--c3)"/><circle cx="32" cy="27" r="11" fill="none" stroke="#0b1d12" stroke-width="4"/><path d="M24 35l16-16" stroke="#0b1d12" stroke-width="4"/></svg>'};
 var GAMES=[
 {k:'trivia',t:'Trivia Night',d:'Ten questions, everyone for themselves. Most right answers: 2 points. Second place: 1 point.',m:'Play on phones'},
 {k:'sketch',t:'Sketch Race',d:'Take turns drawing while everyone guesses on their phones. Right guess +1; fast drawers earn up to +2.',m:'Play on phones'},
 {k:'duel',t:'Word Duel',d:'Teams take turns guessing one five-letter word on their phones. The team that solves it: 1 point each.',m:'Play on phones'},
-{k:'clue',t:'Clue Rush',d:'Describe the word without the banned ones. Teammates type guesses; the other team buzzes. Most words: 1 point each.',m:'Play on phones'}];
+{k:'clue',t:'Clue Rush',d:'Describe the word without the banned ones. Teammates type guesses; the other team buzzes. Most words: 1 point each.',m:'Play on phones'},
+{k:'name',t:'Name Game',d:'Eight holiday movie characters, 20 seconds each. Type their first name on your phone. Most right: 1 point.',m:'Play on phones'}];
 
 var S={roster:[],teamCount:2,scores:[0,0,0,0],turn:0,pts:{},prized:[]};
 try{var sv=JSON.parse(localStorage.getItem('crunch-games')||'{}');if(sv&&sv.roster)S.roster=sv.roster;if(sv&&sv.teamCount)S.teamCount=sv.teamCount;if(sv&&sv.pts)S.pts=sv.pts;if(sv&&sv.prized)S.prized=sv.prized}catch(e){}
@@ -58,9 +61,9 @@ function render(auto){
   if(isPhone){renderPhone(true);return}
   var fa=document.activeElement,fk=null;
   if(fa&&app.contains(fa))fk=fa.id||((fa.getAttribute('data-a')||'')+'|'+(fa.getAttribute('data-v')||''));
-  var V={home:vHome,players:vPlayers,trivia:vTrivia,tres:vResults,sketch:vSketch,duel:vDuel,clue:vClue};
+  var V={home:vHome,players:vPlayers,trivia:vTrivia,tres:vResults,name:vName,nres:vNres,sketch:vSketch,duel:vDuel,clue:vClue};
   app.innerHTML=(V[screen]||vHome)();
-  $('#score').innerHTML=screen==='home'||screen==='sketch'||screen==='players'||screen==='trivia'||screen==='tres'?'':vScore();
+  $('#score').innerHTML=screen==='home'||screen==='sketch'||screen==='players'||screen==='trivia'||screen==='tres'||screen==='name'||screen==='nres'?'':vScore();
   hb.hidden=screen==='home';
   if(screen==='sketch')drawTV();
   var el=null;
@@ -182,6 +185,44 @@ function vResults(){
   return '<h1>'+h+'</h1><p class="dim">Most right answers: +2 points (ties included). Second place: +1 point.</p><div class="lb"><div class="lbr">'+rows+'</div></div><div class="row"><button class="btn" data-a="start" data-v="trivia" data-auto>Play again</button><button class="btn alt" data-a="home">All games</button></div>';
 }
 
+/* ---------- name game (everyone for themselves) ---------- */
+function lev(a,b){if(Math.abs(a.length-b.length)>1)return 9;var p=[],i,j,c;for(j=0;j<=b.length;j++)p[j]=j;for(i=1;i<=a.length;i++){c=[i];for(j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[b.length]}
+function nmOk(g,ch){
+  var full=norm(g),first=norm(String(g).trim().split(/\s+/)[0]),cands=[ch[0]].concat(ch[4]||[]).map(norm);
+  return cands.some(function(x){return x===full||x===first||(x.length>=5&&(lev(x,full)<=1||lev(x,first)<=1))});
+}
+function nmAsk(){G.ph='ask';G.got=[];G.key=nk();G.turnTeam=null;G.left=20;G.run=true;G.end=nmReveal}
+function nmReveal(){if(G.ph!=='ask')return;G.run=false;G.ph='reveal';render(true)}
+function nmGuess(name,g){
+  if(G.ph!=='ask'||!name||G.got.indexOf(name)>=0)return false;
+  g=String(g||'').slice(0,30);if(!norm(g)||!nmOk(g,G.list[G.i]))return false;
+  G.got.push(name);G.pc[name]=(G.pc[name]||0)+1;
+  var need=[];phones.forEach(function(p){if(p.name&&need.indexOf(p.name)<0)need.push(p.name)});
+  if(need.length&&need.every(function(n){return G.got.indexOf(n)>=0})){nmReveal();return false}
+  return true;
+}
+function nmNext(){
+  G.i++;if(G.i<G.list.length){nmAsk();render(true);return}
+  var best=0;Object.keys(G.pc).forEach(function(n){best=Math.max(best,G.pc[n])});
+  G.won=best?trBoard().filter(function(r){return r.c===best}).map(function(r){return r.n}):[];
+  go('nres');G.won.forEach(function(n){awardP(n,1)});
+}
+function vName(){
+  var ch=G.list[G.i],rev=G.ph==='reveal',lead=trBoard().filter(function(r){return r.c>0}).slice(0,5);
+  var top='<div class="top"><span class="tag plain">Character '+(G.i+1)+' of '+G.list.length+'</span><span class="tag plain">'+(lead.length?'Leaders: '+lead.map(function(r){return esc(r.n)+' '+r.c}).join(' · '):'Type the first name on your phone')+'</span><span class="timer" id="timer">'+(G.run?G.left:'')+'</span></div>';
+  var card='<div class="ccard" style="--tc:var(--c2);width:30em"><small>'+esc(ch[2])+'</small><h2>'+(rev?esc(ch[1]):'? ? ?')+'</h2><p style="font-size:1.35em;font-weight:600;margin:0">'+esc(ch[3])+'</p></div>';
+  var foot=rev?'<p class="msg">'+(G.got.length?'Got it: '+G.got.map(esc).join(', '):'Nobody got that one.')+'</p><button class="btn" data-a="nnext" data-auto>'+(G.i===G.list.length-1?'See who won':'Next character')+'</button>'
+    :'<p class="dim">Got it: '+G.got.length+' of '+phones.size+(G.got.length?' · '+G.got.map(esc).join(', '):'')+'</p><button class="btn alt" data-a="nreveal" data-auto>Reveal now</button>';
+  return top+card+foot;
+}
+function vNres(){
+  var w=G.won||[],and=function(a){return a.length<2?a[0]:a.slice(0,-1).join(', ')+' and '+a[a.length-1]};
+  var h=!w.length?'Nobody scored this time':w.length>1?esc(and(w))+' tie for first!':esc(w[0])+' wins the Name Game!';
+  var rows=trBoard().slice(0,12).map(function(r,i){var win=w.indexOf(r.n)>=0;
+    return '<div class="lbt'+(win?' lead':'')+'" style="--tc:'+(win?'var(--c2)':'var(--dim)')+'"><span class="lbn">'+(i+1)+'</span><div><b>'+esc(r.n)+'</b><small>'+r.c+' of '+G.list.length+' right</small></div><span class="lbs">'+(win?'+1':'')+'</span></div>'}).join('');
+  return '<h1>'+h+'</h1><p class="dim">Most right answers: +1 point (ties included).</p><div class="lb"><div class="lbr">'+rows+'</div></div><div class="row"><button class="btn" data-a="start" data-v="name" data-auto>Play again</button><button class="btn alt" data-a="home">All games</button></div>';
+}
+
 /* ---------- sketch race (no teams) ---------- */
 function skRound(){
   var w,n=0;do{w=Math.random()<.6?rnd(SKETCH.slice(0,20)):rnd(SKETCH);n++}while(G.used.indexOf(w)>=0&&n<50);G.used.push(w);
@@ -279,8 +320,9 @@ function vClue(){
 /* ---------- actions ---------- */
 function startGame(k){
   if(S.teamCount<2)S.teamCount=2;
-  S.scores=[0,0,0,0];S.turn=0;if(k!=='sketch'&&k!=='trivia'){shuffleTeams();if(S.roster.length>=2)announceTeams()}
+  S.scores=[0,0,0,0];S.turn=0;if(k!=='sketch'&&k!=='trivia'&&k!=='name'){shuffleTeams();if(S.roster.length>=2)announceTeams()}
   if(k==='trivia'){G={k:k,i:0,pc:{},qs:shuffle(pickQs(XTRIVIA,5,'x').concat(pickQs(TRIVIA,5,'g'))).map(function(r){var o=shuffle(r.slice(1));return{q:r[0],o:o,c:o.indexOf(r[1])}})};trAsk();go('trivia')}
+  if(k==='name'){G={k:k,i:0,pc:{},list:pickQs(NAMES,8,'n')};nmAsk();go('name')}
   if(k==='sketch'){G={k:k,used:[],drawn:[]};skRound();go('sketch')}
   if(k==='duel'){G={k:k,word:rnd(DUEL),rows:[],cur:'',turn:S.turn%S.teamCount,done:false,msg:'',key:nk(),left:60,run:true,end:duelTimeout};G.turnTeam=G.turn;go('duel')}
   if(k==='clue'){G={k:k,deck:shuffle(XCLUE).concat(shuffle(CLUE)),ci:0,order:0,cg:[0,0,0,0]};clRound();go('clue')}
@@ -303,6 +345,8 @@ function act(a,v){
   case 'ovclose':closeOv();break;
   case 'treveal':trReveal();break;
   case 'tnext':trNext();break;
+  case 'nreveal':nmReveal();break;
+  case 'nnext':nmNext();break;
   case 'sstart':G.ph='play';G.left=60;G.run=true;G.end=skTimeout;render(true);break;
   case 'swin':skWin(v);break;
   case 'spass':if(G.ph==='play'){G.run=false;G.ph='end';G.msg='Round ended — no points';render(true)}break;
@@ -387,6 +431,7 @@ function handleAct(name,a){
   if(t==='guess'&&G.k==='duel'&&!G.done&&typeof v==='string'){var tm=teamOf(name);if(tm==null||tm===G.turn){duelSubmit(v,G.turn);return false}}
   if(t==='sguess'&&G.k==='sketch')return skGuess(name,v);
   if(t==='cguess'&&G.k==='clue')return clGuess(name,v);
+  if(t==='nguess'&&G.k==='name')return nmGuess(name,v);
   if(G.k==='clue'&&G.ph==='play'){if(t==='skip'&&name===G.giver)act('cskip');if(t==='buzz'&&teamOf(name)!==G.team)act('cbuzz');return false}
   return false;
 }
@@ -401,6 +446,7 @@ function handleDraw(name,d){
 function stForPhones(){
   var st={v:VER,m:screen,key:G&&G.key||'',tn:S.teamCount,left:G&&G.run?G.left:null,roster:S.roster.slice(0,40).map(function(p){return[p.n,p.t==null?-1:p.t]})};
   if(G&&screen==='trivia'){var q=G.qs[G.i];st.tr={ph:G.ph,q:q.q,o:q.o,c:G.ph==='reveal'?q.c:-1,ph2:1}}
+  if(G&&screen==='name'){var ch=G.list[G.i];st.nm={ph:G.ph,i:G.i,n:G.list.length,mv:ch[2],cl:ch[3],got:G.got.slice(0,60),a:G.ph==='reveal'?ch[1]:''}}
   if(G&&screen==='sketch')st.sk={ph:G.ph,dr:G.dr||'',w:G.word,win:G.win||''};
   if(G&&screen==='duel')st.du={t:G.turn,d:G.done?1:0,n:G.rows.length};
   if(G&&screen==='clue'){var c=G.deck[G.ci];st.cl={ph:G.ph,gv:G.giver||'',w:c[0],b:c.slice(1),t:G.team}}
@@ -451,6 +497,7 @@ function phoneSubmit(id){
   if(id==='codef')phoneJoin($('#code').value);
   if(id==='nnf')setName($('#nn').value);
   if(id==='sgf'){var g=$('#sg').value.trim();if(!g)return;sendAct('sguess',g);$('#sg').value='';$('#gmsg').textContent='Sent: '+g;$('#sg').focus();return}
+  if(id==='nmf'){var ngv=$('#ng').value.trim();if(!ngv)return;sendAct('nguess',ngv);$('#ng').value='';$('#gmsg').textContent='Checking: '+ngv;$('#ng').focus();setTimeout(function(){var m=$('#gmsg');if(m&&$('#ng'))m.textContent='Not it: '+ngv+' — try again'},900);return}
   if(id==='cgf'){var cgv=$('#cg').value.trim();if(!cgv)return;sendAct('cguess',cgv);$('#cg').value='';$('#gmsg').textContent='Sent: '+cgv;$('#cg').focus();return}
   if(id==='guessf'){var w=$('#gw').value.toLowerCase().replace(/[^a-z]/g,'');if(w.length!==5){$('#gmsg').textContent='Exactly 5 letters, please.';return}sendAct('guess',w);$('#gw').value='';$('#gmsg').textContent='Sent: '+w.toUpperCase()}
 }
@@ -481,12 +528,18 @@ function phoneView(st){
   var t=myTeam(st),key=String(st.key||''),sig=st.m+'|'+key+'|'+t,body='';
   var head='<div class="pme" style="--tc:'+tc(t)+'">'+esc(me.name)+(t>=0?' · Team '+tn(t):'')+'<button class="lnk" data-a="rename">change</button></div>';
   var timer='<div class="timer" id="ptimer">'+(st.left==null?'':esc(st.left))+'</div>';
-  var tr=st.tr,sk=st.sk,du=st.du,cl=st.cl;
+  var tr=st.tr,sk=st.sk,du=st.du,cl=st.cl,nm=st.nm;
   if(st.m==='trivia'&&tr&&tr.ph2){
     var mine=answered[key];sig+='|'+tr.ph+'|'+(mine!=null);
     if(tr.ph==='ask'&&mine==null)body=timer+'<p>'+esc(tr.q)+'</p><div class="pbtns">'+(tr.o||[]).map(function(o,j){return '<button class="opt" data-a="pans" data-v="'+j+'"><b>'+'ABCD'[j]+'</b><span>'+esc(o)+'</span></button>'}).join('')+'</div>';
     else if(tr.ph==='ask')body=timer+'<p class="msg">Locked in: '+'ABCD'[mine]+'</p><p class="dim">Waiting for everyone else…</p>';
     else body='<p class="msg">'+(mine==null?'No answer this time.':(mine===tr.c?'You got it!':'Not this time.'))+'</p><p>Answer: '+esc((tr.o||[])[tr.c])+'</p>';
+  }else if(st.m==='name'&&nm){
+    var gotIt=(nm.got||[]).indexOf(me.name)>=0;sig+='|'+nm.ph+'|'+gotIt;
+    var info='<p class="dim" style="margin:.2em 0">Character '+(nm.i+1)+' of '+nm.n+' · '+esc(nm.mv)+'</p><p>'+esc(nm.cl)+'</p>';
+    if(nm.ph==='ask'&&!gotIt)body=timer+info+'<form id="nmf"><input id="ng" maxlength="30" autocomplete="off" autocapitalize="words" placeholder="First name"><button class="btn">Guess</button></form><p class="dim" id="gmsg">Type the character’s first name. Guess as many times as you like.</p>';
+    else if(nm.ph==='ask')body=timer+'<p class="msg">You got it!</p><p class="dim">Waiting for everyone else…</p>';
+    else body='<p class="msg">'+(gotIt?'You got it!':'Not this time')+'</p><p>It was <b>'+esc(nm.a)+'</b> from '+esc(nm.mv)+'.</p>';
   }else if(st.m==='sketch'&&sk){
     var me1=sk.dr===me.name;sig+='|'+sk.ph+'|'+me1;
     if(me1&&sk.ph==='intro')body='<p class="msg">You’re drawing!</p><p>Your word: <b class="peek">'+esc(sk.w)+'</b></p><p class="dim">Draw here once the TV starts the round. No letters or numbers! Get it guessed in under 30 seconds for +2.</p>';
