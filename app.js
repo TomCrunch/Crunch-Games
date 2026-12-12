@@ -1,6 +1,6 @@
 {
-var VER='15';
-document.head.insertAdjacentHTML('beforeend','<style>@media(min-width:900px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}}</style>');
+var VER='16';
+document.head.insertAdjacentHTML('beforeend','<style>@media(min-width:900px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}}#qrfix{position:fixed;right:.8em;bottom:.8em;width:7em;background:#fff;padding:.35em .35em .2em;border-radius:.6em;text-align:center;z-index:5;color:#0b1d12;font:800 .95em/1.3 Rubik,sans-serif;letter-spacing:.12em;box-shadow:0 .3em 1em #0006}#qrfix svg{width:100%;height:auto;display:block}body.hasqr main{padding-right:8.6em}</style>');
 var $=function(s){return document.querySelector(s)};
 var app=$('#app'),ov=$('#ov');
 var hb=document.createElement('button');hb.className='btn sm alt hb';hb.setAttribute('data-a','home');hb.textContent='← All games';hb.hidden=true;$('header .logo').insertAdjacentElement('afterend',hb);
@@ -72,7 +72,7 @@ function render(auto){
   if(auto)el=app.querySelector('[data-auto]');
   if(!el&&fk){el=document.getElementById(fk);if(!el){var all=app.querySelectorAll('[data-a]');for(var i=0;i<all.length;i++)if((all[i].getAttribute('data-a')+'|'+(all[i].getAttribute('data-v')||''))===fk){el=all[i];break}}}
   if(!el)el=app.querySelector('[data-auto]')||app.querySelector('button,input');
-  fit();
+  qrCorner();fit();
   if(ov.hidden&&el)el.focus({preventScroll:false});
   push();
 }
@@ -329,7 +329,7 @@ function clNext(){G.ci=(G.ci+1)%G.deck.length;G.key=nk()}
 function clGuess(name,g){
   if(G.ph!=='play'||name===G.giver||teamOf(name)!==G.team)return false;
   g=String(g||'').replace(/\s+/g,' ').trim().slice(0,30);if(!g)return false;
-  if(isRight(g,G.deck[G.ci][0])){G.got++;G.cg[G.team]++;S.scores[G.team]++;G.msg=name+' got “'+G.deck[G.ci][0]+'”!';G.cw=[];clNext();render();return false}
+  if(isRight(g,G.deck[G.ci][0])){G.got++;G.cg[G.team]++;S.scores[G.team]++;G.msg=name+' got “'+G.deck[G.ci][0]+'”! New word';G.cw=[];clNext();render();return false}
   G.cw.push(g);if(G.cw.length>4)G.cw.shift();return true;
 }
 function vClue(){
@@ -384,8 +384,8 @@ function act(a,v){
   case 'snext':skRound();render(true);break;
   case 'dnext':startGame('duel');break;
   case 'cstart':G.ph='play';G.left=60;G.run=true;G.end=function(){G.ph='end';render(true)};render(true);break;
-  case 'cskip':if(G.ph==='play'){G.msg='Card skipped';G.cw=[];clNext();render()}break;
-  case 'cbuzz':if(G.ph==='play'){G.msg='Banned word! Card thrown out';G.cw=[];clNext();render()}break;
+  case 'cskip':if(G.ph==='play'){G.msg='Card skipped — new word';G.cw=[];clNext();render()}break;
+  case 'cbuzz':if(G.ph==='play'){G.msg='Banned word! Card thrown out — new word';G.cw=[];clNext();render()}break;
   case 'cnext':G.order++;if(G.order>=S.teamCount){var mx=Math.max.apply(null,G.cg.slice(0,S.teamCount));G.won=[];if(mx>0)for(var i=0;i<S.teamCount;i++)if(G.cg[i]===mx)G.won.push(i);G.ph='final';G.turnTeam=null;S.scores=[0,0,0,0];render(true);G.won.forEach(function(t){award(t,1)})}else{clNext();clRound();render(true)}break;
   }
 }
@@ -425,9 +425,16 @@ function phoneOf(n){var f=false;phones.forEach(function(p){if(p.name===n)f=true}
 function netHost(){if(!R)return;saveCode();net('Phones join with code <b>'+code+'</b> · '+phones.size+' connected')}
 var peer=null,conns=new Map();
 function joinURL(){return location.href.split('#')[0]+'#join-'+code}
+function qrSvg(){try{var q=qrcode(0,'M');q.addData(joinURL());q.make();return q.createSvgTag({cellSize:4,margin:2,scalable:true})}catch(e){return ''}}
+/* small QR code in the corner during games, so late arrivals can always scan in */
+function qrCorner(){
+  var show=!isPhone&&!!R&&screen!=='home'&&screen!=='players',el=$('#qrfix');document.body.classList.toggle('hasqr',show);
+  if(!show){if(el)el.remove();return}
+  if(!el){el=document.createElement('div');el.id='qrfix';document.body.appendChild(el)}
+  if(el.getAttribute('data-c')!==code){el.setAttribute('data-c',code);el.innerHTML=qrSvg()+'<div>'+esc(code)+'</div>'}
+}
 function qrBox(){
-  if(!R||isPhone)return '';var svg='';
-  try{var q=qrcode(0,'M');q.addData(joinURL());q.make();svg=q.createSvgTag({cellSize:4,margin:2,scalable:true})}catch(e){}
+  if(!R||isPhone)return '';var svg=qrSvg();
   return '<div class="qr">'+svg+'<div><span class="dim">Join on a phone: scan, or open this site and enter</span><br><b>'+code+'</b></div></div>';
 }
 /* Phones reach the TV two ways (same setup as Snow Day):
@@ -540,7 +547,7 @@ function stForPhones(){
   if(G&&screen==='scram'&&G.ph!=='final')st.sc={ph:G.ph,i:G.i,n:G.list.length,mix:G.mix,w:G.ph==='reveal'?G.word:'',win:G.win,wt:G.wt};
   if(G&&screen==='sketch')st.sk={ph:G.ph,dr:G.dr||'',w:G.word,win:G.win||''};
   if(G&&screen==='duel')st.du={t:G.turn,d:G.done?1:0,n:G.rows.length};
-  if(G&&screen==='clue'){var c=G.deck[G.ci];st.cl={ph:G.ph,gv:G.giver||'',w:c[0],b:c.slice(1),t:G.team}}
+  if(G&&screen==='clue'){var c=G.deck[G.ci];st.cl={ph:G.ph,gv:G.giver||'',w:c[0],b:c.slice(1),t:G.team,m:G.msg||'',n:G.got||0}}
   return st;
 }
 var pushQ=false;
@@ -658,8 +665,10 @@ function phoneAct(a,v){
   if(a==='pbuzz'){sendAct('buzz',1);var bz=app.querySelector('[data-a=pbuzz]');if(bz)bz.textContent='Buzzed!'}
   if(a==='pclr'&&pad){pad.clr++;pad.local=[];pad.pts=null;redrawPad();flushPad(true)}
 }
+function clLine(cl){return (cl.n?cl.n+' so far':'')+(cl.m?(cl.n?' · ':'')+(/got “/.test(cl.m)?'✓ ':'')+cl.m:'')}
 function myTeam(st){var r=(st.roster||[]).filter(function(x){return x[0]===me.name})[0];var t=r?r[1]:-1;return typeof t==='number'&&t>=0&&t<4?t:-1}
 function renderPhone(force){
+  qrCorner();
   $('#score').innerHTML='';hb.hidden=true;document.body.style.fontSize='';app.className='';var sig,html;
   if(!room){sig='noroom';html='<div class="pw"><h1>Phone controller</h1><p>Phone controllers couldn’t load here. Check the internet connection and reload.</p><button class="btn alt" data-a="tvmode">Back to TV mode</button></div>'}
   else if(!R){sig='code'+pc.err;html='<div class="pw"><h1>Join a game</h1><p>Enter the 4-letter code shown at the top of the TV.</p><form id="codef"><input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="ABCD" value="'+esc(pc.code)+'"><button class="btn">Join</button></form><p class="dim">'+esc(pc.err)+'</p><button class="btn alt" data-a="tvmode">Use this device as the TV instead</button></div>'}
@@ -667,7 +676,8 @@ function renderPhone(force){
   else if(!me.name){var names=(hostSt.roster||[]).map(function(r){return String(r[0])});sig='name'+names.join('|');
     html='<div class="pw"><h1>Who are you?</h1><div class="pbtns">'+names.map(function(n){return '<button class="btn alt" data-a="iam" data-v="'+esc(n)+'">'+esc(n)+'</button>'}).join('')+'</div><p class="dim" style="margin-top:1em">I’m new:</p><form id="nnf"><input id="nn" maxlength="16" placeholder="Your name" autocomplete="off"><button class="btn">Join</button></form></div>'}
   else{var v=phoneView(hostSt);sig=v.sig;html=v.html}
-  if(!force&&sig===lastSig){var t=$('#ptimer');if(t&&hostSt)t.textContent=hostSt.left==null?'':hostSt.left;return}
+  if(!force&&sig===lastSig){var t=$('#ptimer');if(t&&hostSt)t.textContent=hostSt.left==null?'':hostSt.left;
+    var cm=$('#cmsg');if(cm&&hostSt&&hostSt.cl){var ln=clLine(hostSt.cl);if(cm.textContent!==ln){cm.textContent=ln;var gm=$('#gmsg');if(gm)gm.textContent='New word — keep guessing!'}}return}
   lastSig=sig;app.innerHTML=html;if($('#pad'))setupPad();
 }
 function phoneView(st){
@@ -705,10 +715,10 @@ function phoneView(st){
   }else if(st.m==='clue'&&cl){
     var g1=cl.gv===me.name,mine=t===cl.t,card='<div class="ccard" style="--tc:'+tc(cl.t)+'"><h2>'+esc(cl.w)+'</h2><small>'+(g1?'Don’t say':'Banned words — buzz if you hear one')+'</small><ul>'+(cl.b||[]).map(function(b){return '<li>'+esc(b)+'</li>'}).join('')+'</ul></div>';
     if(g1){sig+='|'+cl.ph+'|giver';
-      if(cl.ph==='play')body=timer+card+'<div class="row"><button class="btn alt" data-a="pskip">Skip card</button></div><p class="dim">Your team types guesses on their phones. A right guess brings up the next card.</p>';
+      if(cl.ph==='play')body=timer+(cl.m?'<p class="msg" style="color:var(--c3)">'+esc(clLine(cl))+'</p>':'')+card+'<div class="row"><button class="btn alt" data-a="pskip">Skip card</button></div><p class="dim">Your team types guesses on their phones. A right guess brings up the next card.</p>';
       else body='<p class="msg">You’re giving clues!</p><p>Your cards show up here when the TV starts the round.</p>'}
     else if(mine){sig=st.m+'|'+t+'|'+cl.ph+'|guess';
-      if(cl.ph==='play')body=timer+'<p class="msg">'+esc(cl.gv||'Your clue-giver')+' is describing a word</p><form id="cgf"><input id="cg" maxlength="30" autocomplete="off" autocapitalize="none" placeholder="Type a guess"><button class="btn">Guess</button></form><p class="dim" id="gmsg">Guess as many times as you like. A right guess moves to the next card.</p>';
+      if(cl.ph==='play')body=timer+'<p class="msg">'+esc(cl.gv||'Your clue-giver')+' is describing a word</p><p class="msg" id="cmsg" style="color:var(--c3)">'+esc(clLine(cl))+'</p><form id="cgf"><input id="cg" maxlength="30" autocomplete="off" autocapitalize="none" placeholder="Type a guess"><button class="btn">Guess</button></form><p class="dim" id="gmsg">Guess as many times as you like. A right guess moves to the next card.</p>';
       else body='<p class="msg">Your team is up!</p><p>'+esc(cl.gv||'Someone')+' will describe words. Type your guesses here once the round starts.</p>'}
     else{sig+='|'+cl.ph+'|watch';
       if(cl.ph==='play')body=timer+card+'<div class="row"><button class="btn" data-a="pbuzz">Buzz! They said a banned word</button></div>';
