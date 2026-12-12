@@ -1,5 +1,5 @@
 {
-var VER='13';
+var VER='14';
 document.head.insertAdjacentHTML('beforeend','<style>@media(min-width:900px){.cards{grid-template-columns:repeat(5,minmax(0,1fr))}}</style>');
 var $=function(s){return document.querySelector(s)};
 var app=$('#app'),ov=$('#ov');
@@ -399,17 +399,41 @@ function qrBox(){
   try{var q=qrcode(0,'M');q.addData(joinURL());q.make();svg=q.createSvgTag({cellSize:4,margin:2,scalable:true})}catch(e){}
   return '<div class="qr">'+svg+'<div><span class="dim">Join on a phone: scan, or open this site and enter</span><br><b>'+code+'</b></div></div>';
 }
+/* Backup link through a public MQTT relay, for phones whose direct connection to the TV fails */
+var MQ_URLS=window.MQTT_URLS||['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'],mqs=[],mqPh=new Set();
+function topicFor(c){return 'crunchgames/v1/'+String(c).toLowerCase()+'/'}
+function hostReady(){
+  if(R)return;
+  R={presence:function(){return Promise.resolve()},leave:function(){try{if(peer)peer.destroy()}catch(e){}conns.clear();mqs.forEach(function(c){try{c.end(true)}catch(e){}});mqs=[];mqPh.clear();return Promise.resolve()}};
+  netHost();if(!isPhone)render();
+}
+function mqHost(){
+  if(typeof mqtt==='undefined')return;var base=topicFor(code);
+  MQ_URLS.forEach(function(u){
+    try{var c=mqtt.connect(u,{clientId:'cgtv'+nk()+nk(),clean:true,reconnectPeriod:3000,connectTimeout:8000,keepalive:30});
+      c.on('connect',function(){c.subscribe(base+'up/+');hostReady()});
+      c.on('message',function(tp,buf){
+        var id='m-'+tp.split('/').pop(),d;try{d=JSON.parse(buf.toString())}catch(e){return}
+        if(d&&d.bye){mqPh.delete(id);onHostPeers({left:[{peer:id}],joined:[],updated:[]});return}
+        if(d&&d.pres&&typeof d.pres==='object'){var fresh=!mqPh.has(id);mqPh.add(id);onHostPeers({left:[],joined:[],updated:[{peer:id,isMe:false,presence:d.pres}]});if(fresh)push()}
+      });
+      c.on('error',function(){});
+      mqs.push(c)}catch(e){}
+  });
+}
 function hostStart(){
+  mqs.forEach(function(c){try{c.end(true)}catch(e){}});mqs=[];mqPh.clear();
   var L='BCDFGHJKLMNPQRSTVWXZ';code='';for(var i=0;i<4;i++)code+=L[Math.random()*L.length|0];
-  try{peer=new Peer('crunch-games-'+code.toLowerCase(),window.PEER_OPTS||{})}catch(e){net('Remote-only mode');return}
-  peer.on('open',function(){R={presence:function(){return Promise.resolve()},leave:function(){try{peer.destroy()}catch(e){}conns.clear();return Promise.resolve()}};netHost();if(!isPhone)render();});
+  mqHost();
+  try{peer=new Peer('crunch-games-'+code.toLowerCase(),window.PEER_OPTS||{})}catch(e){if(!R)net('Remote-only mode');return}
+  peer.on('open',hostReady);
   peer.on('connection',function(c){
     c.on('open',function(){conns.set(c.peer,c);push()});
     c.on('data',function(d){if(d&&d.pres&&typeof d.pres==='object')onHostPeers({left:[],joined:[],updated:[{peer:c.peer,isMe:false,presence:d.pres}]})});
     c.on('close',function(){conns.delete(c.peer);onHostPeers({left:[{peer:c.peer}],joined:[],updated:[]})});
   });
   peer.on('disconnected',function(){try{if(!peer.destroyed)peer.reconnect()}catch(e){}});
-  peer.on('error',function(e){if(e&&e.type==='unavailable-id'){try{peer.destroy()}catch(x){}hostStart()}else if(!R)net('Remote-only mode')});
+  peer.on('error',function(e){if(e&&e.type==='unavailable-id'){try{peer.destroy()}catch(x){}R=null;hostStart()}else if(!R&&!mqs.length)net('Remote-only mode')});
 }
 function onHostPeers(ch){
   var changed=false;
@@ -453,7 +477,8 @@ function stForPhones(){
   return st;
 }
 var pushQ=false;
-function push(){if(!R||isPhone||pushQ)return;pushQ=true;setTimeout(function(){pushQ=false;var m={st:stForPhones()};conns.forEach(function(c){try{if(c.open)c.send(m)}catch(e){}})},30)}
+function push(){if(!R||isPhone||pushQ)return;pushQ=true;setTimeout(function(){pushQ=false;var m={st:stForPhones()};conns.forEach(function(c){try{if(c.open)c.send(m)}catch(e){}});
+  if(mqPh.size){var j=JSON.stringify(m),t=topicFor(code)+'down';mqs.forEach(function(c){try{if(c.connected)c.publish(t,j)}catch(e){}})}},30)}
 
 /* ---------- live room: phone controller ---------- */
 var me={name:'',seq:0},hostSt=null,pc={code:'',err:''},lastSig='',pad=null,answered={};
@@ -473,8 +498,8 @@ function phoneJoin(c){
   if(c.length!==4){pc.err='Codes are 4 letters.';renderPhone(true);return}
   pc.err='Joining…';renderPhone(true);
   var p,done=false;
-  function fail(m){if(done)return;done=true;try{p.destroy()}catch(e){}R=null;pc.err=m;renderPhone(true)}
-  var to=setTimeout(function(){fail('Couldn’t reach the TV. Check the code and try again.')},12000);
+  function fail(m){if(done)return;done=true;try{p.destroy()}catch(e){}R=null;mqJoin(c,m)}
+  var to=setTimeout(function(){fail('Couldn’t reach the TV. Check the code and try again.')},8000);
   try{p=new Peer(window.PEER_OPTS||{})}catch(e){fail('Couldn’t connect.');return}
   p.on('error',function(e){clearTimeout(to);fail(e&&e.type==='peer-unavailable'?'No TV found with code '+c+'.':'Couldn’t connect. Try again.')});
   p.on('open',function(){
@@ -483,13 +508,36 @@ function phoneJoin(c){
       done=true;clearTimeout(to);pc.err='';
       R={presence:function(patch){Object.keys(patch).forEach(function(k){if(patch[k]===null)delete mp[k];else mp[k]=patch[k]});try{conn.send({pres:mp})}catch(e){}return Promise.resolve()},
          leave:function(){try{p.destroy()}catch(e){}return Promise.resolve()}};
-      conn.on('data',function(d){if(d&&d.st&&typeof d.st==='object'){
-        var hv=String(d.st.v||'');try{if(hv!==VER&&sessionStorage.getItem('cg-upd')!==hv){sessionStorage.setItem('cg-upd',hv);location.replace(location.pathname+'?v='+encodeURIComponent(hv)+'#join-'+pc.code);return}}catch(e){}
-        hostSt=d.st;renderPhone(false)}});
+      conn.on('data',function(d){if(d&&d.st&&typeof d.st==='object')gotSt(d.st)});
       conn.on('close',function(){if(!R)return;R=null;hostSt=null;pc.err='Lost the TV. Join again with the code.';renderPhone(true)});
       R.presence({});if(me.name)sendAct('join',me.name);renderPhone(true);
     });
   });
+}
+function gotSt(st){
+  var hv=String(st.v||'');try{if(hv!==VER&&sessionStorage.getItem('cg-upd')!==hv){sessionStorage.setItem('cg-upd',hv);location.replace(location.pathname+'?v='+encodeURIComponent(hv)+'#join-'+pc.code);return}}catch(e){}
+  hostSt=st;renderPhone(false);
+}
+/* backup: join through the MQTT relay when the direct connection fails */
+function mqJoin(c,why){
+  if(typeof mqtt==='undefined'){pc.err=why;renderPhone(true);return}
+  pc.err='Joining… (trying another way)';renderPhone(true);
+  var id=nk()+nk(),base=topicFor(c),up=base+'up/'+id,bye=JSON.stringify({bye:1}),i=0,got=false;
+  function next(){
+    R=null;if(i>=MQ_URLS.length){pc.err=why;renderPhone(true);return}
+    var cl=mqtt.connect(MQ_URLS[i++],{clientId:'cgph'+id+i,clean:true,reconnectPeriod:3000,connectTimeout:6000,keepalive:30,will:{topic:up,payload:bye,qos:0,retain:false}});
+    var to=setTimeout(function(){if(!got){try{cl.end(true)}catch(e){}next()}},9000),mp={role:'phone',name:me.name};
+    cl.on('error',function(){});
+    cl.on('connect',function(){
+      cl.subscribe(base+'down');
+      R={presence:function(patch){Object.keys(patch).forEach(function(k){if(patch[k]===null)delete mp[k];else mp[k]=patch[k]});try{cl.publish(up,JSON.stringify({pres:mp}))}catch(e){}return Promise.resolve()},
+         leave:function(){try{cl.publish(up,bye);cl.end()}catch(e){}return Promise.resolve()}};
+      R.presence({});if(me.name&&!got)sendAct('join',me.name);
+    });
+    cl.on('message',function(tp,buf){var d;try{d=JSON.parse(buf.toString())}catch(e){return}
+      if(d&&d.st&&typeof d.st==='object'){if(!got){got=true;clearTimeout(to);pc.err=''}gotSt(d.st)}});
+  }
+  next();
 }
 function setName(n){n=String(n||'').replace(/\s+/g,' ').trim().slice(0,16);if(!n)return;me.name=n;try{localStorage.setItem('crunch-games-me',n)}catch(e){}
   if(R){R.presence({role:'phone',name:n}).catch(function(){});sendAct('join',n)}renderPhone(true)}
